@@ -289,7 +289,9 @@ def test_image_times(image_pair: Observations) -> None:
 def test_image_metadata(tmp_path: pathlib.Path) -> None:
     path = write_pds3_cube(tmp_path, TARGET_DESC='N/A')
     (vis, _) = CassiniVIMS.from_file(path)
-    assert vis.label_dict == Pds3Label(path, method='strict', sources=False).as_dict()
+    times = {'START_TIME': START_TIME + 'Z', 'STOP_TIME': STOP_TIME + 'Z'}
+    assert vis.label_dict == (Pds3Label(path, method='strict', sources=False).as_dict()
+                              | times)
     assert 'TARGET_DESC' not in vis.dict
     assert vis.dict['SPECTRAL_QUBE']['CORE_NAME'] == 'RAW DATA NUMBER'
     assert not hasattr(vis, 'header_dict')
@@ -317,6 +319,11 @@ def test_isis_cube_metadata_at_top_level(tmp_path: pathlib.Path) -> None:
     (_, ir) = CassiniVIMS.from_file(write_isis_cube(tmp_path))
     assert ir.dict['TARGET_NAME'] == 'SATURN'
     assert ir.dict['START_TIME'] == ir.header_dict['QUBE']['START_TIME']
+
+
+def test_isis_cube_time_in_an_object_is_iso_text(tmp_path: pathlib.Path) -> None:
+    (_, ir) = CassiniVIMS.from_file(write_isis_cube(tmp_path))
+    assert ir.header_dict['QUBE']['START_TIME'] == '2005-01-01T00:00:00.000Z'
 
 
 def test_astrometry_reads_no_data(tmp_path: pathlib.Path) -> None:
@@ -584,6 +591,20 @@ def test_from_index_blank_backplane_sclk_uses_start_time() -> None:
     row = index_row(BACKPLANE_SCLK_START_COUNT='              ')
     [(_, ir)] = CassiniVIMS.from_index('INDEX.LBL', row_dicts=[row])
     assert ir.time[0] == approx_time(julian.tdb_from_iso(START_TIME))
+
+
+def test_label_from_index_row_backplane_start_time_is_iso_text() -> None:
+    # The fake clock kernel reads a count as seconds TDB
+    row = index_row(BACKPLANE_SCLK_START_COUNT='1294638282.666')
+    label = CassiniVIMS._label_from_index_row(row)
+    assert label['START_TIME'] == '2041-01-09T17:43:33.482Z'
+
+
+def test_from_index_gives_iso_start_and_stop_times() -> None:
+    row = index_row(START_TIME='2005-001T00:00:00.000', STOP_TIME='2005-001T00:00:10.000')
+    [(_, ir)] = CassiniVIMS.from_index('INDEX.LBL', row_dicts=[row])
+    assert ir.dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
+    assert ir.dict['STOP_TIME'] == '2005-01-01T00:00:10.000Z'
 
 
 def test_label_from_index_row_leaves_row_unchanged() -> None:

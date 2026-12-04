@@ -22,9 +22,9 @@ from pdsparser import Pds3Label
 import oops
 from oops.host import HostFormatError, HostIndexError, WrongHostError
 from ._cassini import (_Cassini, _cassini_obs_id_code, _CMATRIX_ROTATION, _file_errors,
-                       _fix_cassini_ring_target, _metadata_subfields,
-                       _pds3_options_with_defaults, _read_label, _tdb_from_sclk,
-                       _without_nulls)
+                       _fix_cassini_ring_target, _iso_row_times, _iso_times,
+                       _metadata_subfields, _pds3_options_with_defaults, _read_label,
+                       _tdb_from_sclk, _without_nulls)
 
 __all__ = ['CassiniVIMS']
 
@@ -363,14 +363,22 @@ class CassiniVIMS(oops.Host):
             `label_abspath` and `label_dict`, the parsed detached label, when it was
             read; `header_dict`, the parsed attached label of the cube, when `fileinfo`
             is the cube; and `data` unless `astrometry` is True. `label_dict` and
-            `header_dict` are as the parser gives them. `dict` is whichever of them was
-            read, in a standard form, without the values that PDS3 writes for no value
-            ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---" or the empty
-            string), each of which is left out, or None in a list. In that form, the
-            cube's description is under both "QUBE" and "SPECTRAL_QUBE", the items of a
-            cube's own label that do not describe its structure are also at the top
-            level, and a detached label also holds the items of the VIMS format files,
-            such as CORE_NAME.
+            `header_dict` are as the parser gives them except for the form of their
+            times. `dict` is whichever of them was read, in a standard form, without the
+            values that PDS3 writes for no value ("UNK", "UNKNOWN", "N/A", "NULL", "NOT
+            APPLICABLE", "---" or the empty string), each of which is left out, or None
+            in a list. In that form, the cube's description is under both "QUBE" and
+            "SPECTRAL_QUBE", the items of a cube's own label that do not describe its
+            structure are also at the top level, and a detached label also holds the
+            items of the VIMS format files, such as CORE_NAME.
+
+            Every time in `label_dict`, `header_dict` and `dict`, within an object or a
+            list too, is text in one form: the ISO 8601 calendar date and time of day in
+            UTC, always to three decimals of the second, with a final "Z", such as
+            "2005-01-16T13:01:59.864Z" for 2005-016T13:01:59.864, or
+            "2005-01-17T09:46:41.000Z" for 2005-01-17T09:46:41. A time given to more
+            decimals is rounded to the nearest millisecond. The keys that the label
+            parser adds, such as "START_TIME_fmt", are as it gives them.
 
         Raises:
             FileNotFoundError: If the file, or the cube that a label read without
@@ -412,7 +420,7 @@ class CassiniVIMS(oops.Host):
             # A detached label names its cube; a cube holds its own label. The cube's
             # label holds most items inside its QUBE object, which the standard form
             # copies to the top.
-            content = fileinfo.as_dict()
+            content = _iso_times(fileinfo.as_dict())
             label = CassiniVIMS._standard_label(dict(content))
             subfields = _metadata_subfields(_without_nulls(label))
             filepath = FCPath(fileinfo.filepath)
@@ -536,7 +544,10 @@ class CassiniVIMS(oops.Host):
             subfields: `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME
             joined by "/", relative to the root of the volumes, and `basename` is the
             file name. `dict` is the merged row as the tables give it, with the "_mask"
-            entry of each column.
+            entry of each column, except that START_TIME and STOP_TIME are in the form
+            of the times of :meth:`from_file`, such as "2006-01-02T16:02:24.052Z" for
+            "2006-002T16:02:24.052", unless the value is masked, as a declared null is,
+            or is not a valid time.
 
         Raises:
             FileNotFoundError: If the label of `filepath` or of the supplement does not
@@ -585,6 +596,7 @@ class CassiniVIMS(oops.Host):
         # Build each row's observations when the iteration reaches it
         def observations():
             for row_dict in rows:
+                row_dict = _iso_row_times(row_dict)
                 image_path = (str(row_dict['VOLUME_ID']) + '/'
                               + str(row_dict['FILE_SPECIFICATION_NAME']))
                 pair = CassiniVIMS._make_observations(
@@ -653,8 +665,9 @@ class CassiniVIMS(oops.Host):
             The (IR, VIS) pairs POWER_STATE_FLAG, EXPOSURE_DURATION and SAMPLING_MODE_ID
             are built from the index's separate IR_ and VIS_ columns, with the
             EXPOSURE_DURATION columns of the supplemental index preferred when present;
-            a channel whose recorded exposure is zero or negative is marked off. A
-            nonblank BACKPLANE_SCLK_START_COUNT replaces START_TIME.
+            a channel whose recorded exposure is zero or negative is marked off. The
+            time of a nonblank BACKPLANE_SCLK_START_COUNT replaces START_TIME, in the
+            form of the times of :meth:`from_file`.
         """
 
         label = dict(row_dict)
@@ -693,7 +706,8 @@ class CassiniVIMS(oops.Host):
         sclk = row_dict.get('BACKPLANE_SCLK_START_COUNT', '').strip()
         if sclk:
             tdb = _tdb_from_sclk(sclk)
-            label['START_TIME'] = julian.iso_from_tai(julian.tai_from_tdb(tdb), digits=3)
+            label['START_TIME'] = julian.iso_from_tai(julian.tai_from_tdb(tdb), digits=3,
+                                                      suffix='Z')
 
         # The index sometimes records a -999 placeholder for the exposure of a channel
         # that is on; only the cube's label holds the real value. Without an exposure the

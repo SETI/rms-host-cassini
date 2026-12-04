@@ -2,7 +2,6 @@
 # host_cassini/oops/iss.py
 ##########################################################################################
 
-import datetime
 import re
 
 import numpy as np
@@ -14,8 +13,9 @@ from vicar     import VicarImage, VicarLabel
 
 import oops
 from ._cassini import (_Cassini, _CMATRIX_ROTATION, _POINTING_SUBFIELDS, _file_errors,
-                       _fix_cassini_ring_target, _pds3_options_with_defaults,
-                       _read_label, _sclk_from_tdb, _tdb_from_sclk, _without_nulls)
+                       _fix_cassini_ring_target, _iso_row_times, _iso_times,
+                       _pds3_options_with_defaults, _read_label, _sclk_from_tdb,
+                       _tdb_from_sclk, _without_nulls)
 
 __all__ = ['CassiniISS']
 
@@ -261,13 +261,6 @@ _RESOLUTION_RULES = {
     'METHOD_DESC'                 : _HEADER,
 }
 
-# A time as the VICAR headers write it, most ending in a "Z" that the PDS3 labels leave
-# out; the early cruise headers write none.
-# The day number 000, which no calendar has, is left out too: the one header that writes
-# it, that of N1444745852_1 in COISS_1008, keeps it as text, as its corrected label does.
-_HEADER_TIME = re.compile(r'\d{4}-(?:(?!000)\d{3}|\d{2}-\d{2})'
-                          r'T\d{2}:\d{2}:\d{2}(?:\.\d*)?Z?')
-
 # The corrections to the text of an ISS product label, as (pattern, replacement), which
 # CassiniISS._correct_label_text applies before the parser reads the label. Each is for
 # a defect that the strict parser refuses in the current archive, and changes only the
@@ -359,16 +352,25 @@ class CassiniISS(oops.Host):
         replace; the label for every other item. A value missing from the fixed source is
         taken from the other. An item missing from every source read is left out.
 
-        The header's values are first written in the label's forms and types: a time is
-        a :class:`datetime.datetime`, IMAGE_NUMBER is text, IMAGE_OBSERVATION_TYPE is a
-        set, a single OPTICS_TEMPERATURE is the pair of it and None, and
-        MISSION_PHASE_NAME has spaces for underscores. The VICAR headers of the early
-        cruise images, the first 1250 of COISS_1001, which use older keywords, are given
-        the names and spellings of their labels: INSTRUMENT_HOST_NAME "CASSINI ORBITER";
-        INSTRUMENT_NAME from INSTRUMENT_ID; FILTER_NAME, the pair of FILTER1_NAME and
-        FILTER2_NAME; GAIN_MODE_ID spelled in full, such as "12 ELECTRONS PER DN";
-        START_TIME and STOP_TIME, both IMAGE_TIME; and SHUTTER_STATE_ID, SHUTTER_MODE_ID,
-        BIAS_STRIP_MEAN, CALIBRATION_LAMP_STATE_FLAG, INST_CMPRS_RATIO,
+        Every time that the label or the header gives is text in one form, in `dict`,
+        `label_dict` and `header_dict` alike: the ISO 8601 calendar date and time of day
+        in UTC, always to three decimals of the second, with a final "Z", such as
+        "2005-01-16T13:01:59.864Z" for 2005-016T13:01:59.864, or
+        "2005-01-17T09:46:41.000Z" for 2005-01-17T09:46:41. A time given to more
+        decimals is rounded to the nearest millisecond. A header value that is not a
+        valid time, such as "0000-000T00:00:00.000Z" with its day number 000, stays as
+        written. The keys that the label parser adds, such as "START_TIME_fmt", are as
+        it gives them.
+
+        The header's values are first written in the label's forms and types: IMAGE_NUMBER
+        is text, IMAGE_OBSERVATION_TYPE is a set, a single OPTICS_TEMPERATURE is the pair
+        of it and None, and MISSION_PHASE_NAME has spaces for underscores. The VICAR
+        headers of the early cruise images, the first 1250 of COISS_1001, which use older
+        keywords, are given the names and spellings of their labels: INSTRUMENT_HOST_NAME
+        "CASSINI ORBITER"; INSTRUMENT_NAME from INSTRUMENT_ID; FILTER_NAME, the pair of
+        FILTER1_NAME and FILTER2_NAME; GAIN_MODE_ID spelled in full, such as "12 ELECTRONS
+        PER DN"; START_TIME and STOP_TIME, both IMAGE_TIME; and SHUTTER_STATE_ID,
+        SHUTTER_MODE_ID, BIAS_STRIP_MEAN, CALIBRATION_LAMP_STATE_FLAG, INST_CMPRS_RATIO,
         DATA_CONVERSION_TYPE, INST_CMPRS_TYPE, DARK_STRIP_MEAN and
         SENSOR_HEAD_ELEC_TEMPERATURE, from SHUTTER_MODE_ID, SHUTTER_EVENT_TYPE, BIAS,
         CALIB_LAMP_STATE_FLAG, COMPRESSION_RATIO, CONVERSION_TYPE, ENCODING_TYPE,
@@ -459,10 +461,11 @@ class CassiniISS(oops.Host):
               It holds every item of each source read whose value is not missing, the
               keys that the label parser adds included, such as "START_TIME_fmt"; in a
               list, a missing element is None.
-            * `label_dict`: the parsed PDS3 label, as its parser gives it, when the label
-              was read.
-            * `header_dict`: the VICAR header, as its parser gives it, the first value of
-              a keyword that repeats, when the image file was read.
+            * `label_dict`: the parsed PDS3 label, as its parser gives it except for the
+              form of its times, when the label was read.
+            * `header_dict`: the VICAR header, as its parser gives it except for the form
+              of its times, the first value of a keyword that repeats, when the image
+              file was read.
 
         Raises:
             FileNotFoundError: If the file, or the image file that a label read without
@@ -503,8 +506,13 @@ class CassiniISS(oops.Host):
         with _file_errors(given):
             (label, header, data, image_path) = CassiniISS._read_files(
                 fileinfo, astrometry=astrometry, pds3_options=pds3_options)
-            label_dict = None if label is None else label.as_dict()
-            header_dict = None if header is None else header.as_dict(unique=False)
+            # Every time becomes text in one form. The header writes its times as text,
+            # most of them with a final "Z", the early cruise headers without; its one
+            # day number 000, which no calendar has, in N1444745852_1 of COISS_1008, stays
+            # as written, as in its corrected label
+            label_dict = None if label is None else _iso_times(label.as_dict())
+            header_dict = (None if header is None
+                           else _iso_times(header.as_dict(unique=False), text=True))
             dict_ = CassiniISS._merged_dict(label_dict, header_dict)
             CassiniISS._early_cruise_counts(dict_)
             label_path = None if label is None else FCPath(label.filepath)
@@ -614,10 +622,13 @@ class CassiniISS(oops.Host):
             file subfields: `filepath` is the row's VOLUME_ID and
             FILE_SPECIFICATION_NAME joined by "/", relative to the root of the volumes,
             and `basename` is the file name. `dict` is the row as the table gives it,
-            with the "_mask" entry of each column, except that a clock count with fewer
-            than three digits after the point is padded on the right with zeros, as the
-            labels give it, such as "1473199010.120" for "1473199010.12", and one with
-            no point is followed by ".000".
+            with the "_mask" entry of each column, with two exceptions. A clock count
+            with fewer than three digits after the point is padded on the right with
+            zeros, as the labels give it, such as "1473199010.120" for "1473199010.12",
+            and one with no point is followed by ".000". START_TIME and STOP_TIME are in
+            the form of the times of :meth:`from_file`, such as
+            "2004-02-06T02:07:06.418Z" for "2004-037T02:07:06.418", unless the value is
+            masked, as a declared null is, or is not a valid time.
 
         Raises:
             FileNotFoundError: If the label of `filepath` does not exist, or if
@@ -662,7 +673,7 @@ class CassiniISS(oops.Host):
         # Build each row's Snapshot when the iteration reaches it
         def snapshots():
             for row_dict in rows:
-                row_dict = CassiniISS._padded_clock_counts(row_dict)
+                row_dict = _iso_row_times(CassiniISS._padded_clock_counts(row_dict))
                 image_path = (str(row_dict['VOLUME_ID']) + '/'
                               + str(row_dict['FILE_SPECIFICATION_NAME']))
                 obs = CassiniISS._make_snapshot(row_dict, image_path=image_path,
@@ -1078,15 +1089,12 @@ class CassiniISS(oops.Host):
             value (Any): The header's value.
 
         Returns:
-            Any: A time, with or without the final "Z" of most headers, as a
-            :class:`datetime.datetime`, as the label parser gives it; IMAGE_NUMBER as
-            text; IMAGE_OBSERVATION_TYPE as a set; a single OPTICS_TEMPERATURE, the front
-            temperature, as the pair of it and None; MISSION_PHASE_NAME with spaces for
-            underscores; any other value unchanged.
+            Any: IMAGE_NUMBER as text; IMAGE_OBSERVATION_TYPE as a set; a single
+            OPTICS_TEMPERATURE, the front temperature, as the pair of it and None;
+            MISSION_PHASE_NAME with spaces for underscores; any other value, a time among
+            them, unchanged.
         """
 
-        if isinstance(value, str) and _HEADER_TIME.fullmatch(value):
-            return _datetime(value.rstrip('Z'))
         if key == 'IMAGE_NUMBER' and isinstance(value, int):
             return str(value)
         if key == 'IMAGE_OBSERVATION_TYPE':
@@ -1278,23 +1286,5 @@ class CassiniISS(oops.Host):
 
 
 CassiniISS._register()
-
-
-def _datetime(text):
-    """A time of a VICAR header as the PDS3 label parser gives a time of a label.
-
-    Parameters:
-        text (str): The time in ISO format, without the final "Z" of most headers, such
-            as "2004-037T02:07:06.418".
-
-    Returns:
-        datetime.datetime: The time, to the microsecond, rounded as the parser rounds.
-    """
-
-    (day, sec) = julian.day_sec_from_iso(text)
-    (hour, minute, second) = julian.hms_from_sec(sec)
-    whole = int(second)
-    return datetime.datetime(*julian.ymd_from_day(day), hour, minute, whole,
-                             int((second - whole) * 1000000 + 0.499999))
 
 ##########################################################################################

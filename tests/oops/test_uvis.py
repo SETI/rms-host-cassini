@@ -522,9 +522,16 @@ def test_astrometry_has_no_image_abspath(tmp_path: pathlib.Path) -> None:
 def test_raw_and_merged_metadata(tmp_path: pathlib.Path) -> None:
     path = write_qube(tmp_path, TARGET_DESC='N/A')
     obs = CassiniUVIS.from_file(path)
-    assert obs.label_dict == Pds3Label(path, method='strict', sources=False).as_dict()
+    times = {'START_TIME': START_TIME + 'Z', 'STOP_TIME': STOP_TIME + 'Z'}
+    assert obs.label_dict == (Pds3Label(path, method='strict', sources=False).as_dict()
+                              | times)
     assert 'TARGET_DESC' not in obs.dict
     assert obs.dict['PRODUCT_ID'] == 'FUV2005_001_00_00'
+
+
+def test_label_time_is_iso_text(tmp_path: pathlib.Path) -> None:
+    obs = CassiniUVIS.from_file(write_qube(tmp_path), astrometry=True)
+    assert obs.dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
 
 
 def test_pointing_subfields(tmp_path: pathlib.Path) -> None:
@@ -685,6 +692,14 @@ def test_from_index_subfields(index_observations: list[Any]) -> None:
     assert obs.observation_id == 'UVIS_000SA_TEST001_PRIME'
     assert obs.ck_sclk_id == -82
     assert not hasattr(obs, 'label_dict')
+
+
+def test_from_index_gives_iso_start_and_stop_times(tmp_path: pathlib.Path) -> None:
+    path = write_uvis_index(tmp_path, START_TIME=['2005-001T00:00:00.000'] * 4,
+                            STOP_TIME=['2005-001T00:01:00.000'] * 4)
+    obs = next(CassiniUVIS.from_index(path))
+    assert obs.dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
+    assert obs.dict['STOP_TIME'] == '2005-01-01T00:01:00.000Z'
 
 
 def test_from_index_needs_its_supplement(tmp_path: pathlib.Path) -> None:

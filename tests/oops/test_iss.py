@@ -3,7 +3,6 @@
 ##########################################################################################
 """Tests for the Cassini ISS host, host_cassini.oops.iss."""
 
-import datetime
 import os
 import pathlib
 import re
@@ -33,6 +32,9 @@ IMAGE_TIME = '2005-01-01T00:00:01.000'
 NAC_NAME = 'IMAGING SCIENCE SUBSYSTEM NARROW ANGLE'
 WAC_NAME = 'IMAGING SCIENCE SUBSYSTEM WIDE ANGLE'
 INDEX_PATH = 'COISS_2009/data/1484506648_1484573295/N1484506648_1.IMG'
+
+# The times of label_dict() as the metadata dictionaries give them
+ISO_TIMES = {'START_TIME': START_TIME + 'Z', 'IMAGE_TIME': IMAGE_TIME + 'Z'}
 
 
 def label_dict(**changes: Any) -> dict[str, Any]:
@@ -727,9 +729,10 @@ def test_from_file_pds3_astrometry(tmp_path: pathlib.Path) -> None:
 def test_from_file_pds3_gives_both_raw_sources(tmp_path: pathlib.Path) -> None:
     path = write_pds3_image(tmp_path)
     obs = CassiniISS.from_file(path)
-    assert obs.label_dict == Pds3Label(path, method='strict', sources=False).as_dict()
-    assert obs.header_dict == vicar.VicarLabel(tmp_path / 'N0000000001_1.IMG').as_dict(
-        unique=False)
+    assert obs.label_dict == (Pds3Label(path, method='strict', sources=False).as_dict()
+                              | ISO_TIMES)
+    assert obs.header_dict == (vicar.VicarLabel(tmp_path / 'N0000000001_1.IMG').as_dict(
+        unique=False) | ISO_TIMES)
 
 
 @uses_iss_file
@@ -930,7 +933,7 @@ def test_from_file_passes_a_spice_error(tmp_path: pathlib.Path,
 def test_from_file_vicar_gives_its_header(tmp_path: pathlib.Path) -> None:
     path = write_vicar_image(tmp_path)
     obs = CassiniISS.from_file(path)
-    assert obs.header_dict == vicar.VicarLabel(path).as_dict(unique=False)
+    assert obs.header_dict == vicar.VicarLabel(path).as_dict(unique=False) | ISO_TIMES
 
 
 @uses_iss_file
@@ -998,20 +1001,35 @@ def test_from_file_resolves_differences(tmp_path: pathlib.Path, item: str, label
 
 
 @uses_iss_file
-def test_from_file_header_time_has_the_label_type(tmp_path: pathlib.Path) -> None:
+def test_from_file_label_time_is_iso_text(tmp_path: pathlib.Path) -> None:
+    obs = CassiniISS.from_file(write_pds3_image(tmp_path), astrometry=True)
+    assert obs.label_dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
+    assert obs.dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
+
+
+@uses_iss_file
+def test_from_file_label_time_to_the_second(tmp_path: pathlib.Path) -> None:
+    path = write_pds3_image(tmp_path, PRODUCT_CREATION_TIME='2005-01-17T09:46:41')
+    obs = CassiniISS.from_file(path, astrometry=True)
+    assert obs.dict['PRODUCT_CREATION_TIME'] == '2005-01-17T09:46:41.000Z'
+
+
+@uses_iss_file
+def test_from_file_header_time_is_iso_text(tmp_path: pathlib.Path) -> None:
     path = write_vicar_image(tmp_path, START_TIME='2005-016T13:01:59.864Z')
     obs = CassiniISS.from_file(path, astrometry=True)
-    assert obs.dict['START_TIME'] == datetime.datetime(2005, 1, 16, 13, 1, 59, 864000)
+    assert obs.header_dict['START_TIME'] == '2005-01-16T13:01:59.864Z'
+    assert obs.dict['START_TIME'] == '2005-01-16T13:01:59.864Z'
+
+
+@uses_iss_file
+def test_from_file_header_day_000_stays_as_written(tmp_path: pathlib.Path) -> None:
+    path = write_vicar_image(tmp_path, EARTH_RECEIVED_START_TIME='0000-000T00:00:00.000Z')
+    obs = CassiniISS.from_file(path, astrometry=True)
+    assert obs.header_dict['EARTH_RECEIVED_START_TIME'] == '0000-000T00:00:00.000Z'
 
 
 @pytest.mark.parametrize(('item', 'header', 'expected'), [
-    ('START_TIME', '2005-016T13:01:59.864Z', datetime.datetime(2005, 1, 16, 13, 1, 59,
-                                                               864000)),
-    ('IMAGE_TIME', '2000-157T20:23:28.509', datetime.datetime(2000, 6, 5, 20, 23, 28,
-                                                              509000)),
-    ('PRODUCT_CREATION_TIME', '2005-01-17T09:46:41Z', datetime.datetime(2005, 1, 17, 9,
-                                                                        46, 41)),
-    ('EARTH_RECEIVED_START_TIME', '0000-000T00:00:00.000Z', '0000-000T00:00:00.000Z'),
     ('TARGET_DESC', 'Zeta 1Z', 'Zeta 1Z'),
     ('IMAGE_NUMBER', 1484573295, '1484573295'),
     ('IMAGE_OBSERVATION_TYPE', 'SCIENCE', {'SCIENCE'}),
@@ -1019,9 +1037,8 @@ def test_from_file_header_time_has_the_label_type(tmp_path: pathlib.Path) -> Non
     ('OPTICS_TEMPERATURE', 0.712693, [0.712693, None]),
     ('OPTICS_TEMPERATURE', [0.79789, 1.90571], [0.79789, 1.90571]),
     ('MISSION_PHASE_NAME', 'APPROACH_SCIENCE', 'APPROACH SCIENCE'),
-], ids=['time', 'time-without-z', 'calendar-time', 'day-000', 'not-a-time',
-        'image-number', 'observation-type', 'observation-types', 'optics-temperature',
-        'optics-temperatures', 'mission-phase'])
+], ids=['other-text', 'image-number', 'observation-type', 'observation-types',
+        'optics-temperature', 'optics-temperatures', 'mission-phase'])
 def test_vicar_header_takes_pds3_forms(item: str, header: Any, expected: Any) -> None:
     header_dict = label_dict(**{item: header})
     assert CassiniISS._pds3_dict_from_vicar(header_dict)[item] == expected
@@ -1031,7 +1048,6 @@ def test_vicar_header_takes_pds3_forms(item: str, header: Any, expected: Any) ->
 # The keywords whose names or values differ from the PDS3 label's are listed with what the
 # label says.
 _EARLY_TIME = '2000-157T20:23:28.509'
-_EARLY_DATETIME = datetime.datetime(2000, 6, 5, 20, 23, 28, 509000)
 _EARLY_VICAR = {
     'MISSION_NAME'         : 'CASSINI',
     'INSTRUMENT_ID'        : 'ISSWA',      # INSTRUMENT_NAME = WAC_NAME
@@ -1058,7 +1074,7 @@ _EARLY_PDS3 = {
     'MISSION_NAME'                : 'CASSINI',
     'INSTRUMENT_ID'               : 'ISSWA',
     'IMAGE_NUMBER'                : '1338928383',
-    'IMAGE_TIME'                  : _EARLY_DATETIME,
+    'IMAGE_TIME'                  : _EARLY_TIME,
     'INSTRUMENT_MODE_ID'          : 'SUM4',
     'EXPOSURE_DURATION'           : 500.0,
     'GAIN_MODE_ID'                : '12 ELECTRONS PER DN',
@@ -1069,8 +1085,8 @@ _EARLY_PDS3 = {
     'INSTRUMENT_HOST_NAME'        : 'CASSINI ORBITER',
     'INSTRUMENT_NAME'             : WAC_NAME,
     'FILTER_NAME'                 : ['CL1', 'GRN'],
-    'START_TIME'                  : _EARLY_DATETIME,
-    'STOP_TIME'                   : _EARLY_DATETIME,
+    'START_TIME'                  : _EARLY_TIME,
+    'STOP_TIME'                   : _EARLY_TIME,
     'BIAS_STRIP_MEAN'             : 55.08,
     'INST_CMPRS_RATIO'            : 3.363,
     'CALIBRATION_LAMP_STATE_FLAG' : 'OFF',
@@ -1288,6 +1304,14 @@ def test_from_index_pads_short_clock_counts(
         '1484506647.120', '1484506649.000']
     assert [obs.dict['SPACECRAFT_CLOCK_STOP_COUNT'] for obs in index_snapshots] == [
         '1484506648.122', '1484506649.500']
+
+
+def test_from_index_gives_iso_start_and_stop_times(tmp_path: pathlib.Path) -> None:
+    path = write_index(tmp_path, START_TIME=['2005-015T18:30:00.000'] * 2,
+                       STOP_TIME=['2005-015T18:30:01.000'] * 2)
+    obs = next(CassiniISS.from_index(path))
+    assert obs.dict['START_TIME'] == '2005-01-15T18:30:00.000Z'
+    assert obs.dict['STOP_TIME'] == '2005-01-15T18:30:01.000Z'
 
 
 def test_from_index_keeps_the_early_cruise_counts(tmp_path: pathlib.Path) -> None:

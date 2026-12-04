@@ -3,6 +3,7 @@
 ##########################################################################################
 
 import contextlib
+import datetime
 import re
 
 import numpy as np
@@ -823,5 +824,184 @@ def _without_nulls(dict_, fill_keys=frozenset()):
             value = [None if _is_null(item, fill) else item for item in value]
         result[key] = value
     return result
+
+##########################################################################################
+# Times
+##########################################################################################
+
+# A date and time as text, as the VICAR headers and the index tables write it: the date
+# as the year and day of the year or as the year, month and day, the time of day to the
+# second or to a fraction of it, and an optional final "Z", such as
+# "2004-037T02:07:06.418Z" or "2005-01-17T09:46:41"
+_TEXT_TIME = re.compile(r'(\d{4})-(?:(\d{3})|(\d{2})-(\d{2}))'
+                        r'T(\d{2}):(\d{2}):(\d{2})(?:\.(\d*))?Z?')
+
+# The columns of an index row that are given in the standard form of a time. This is the
+# second exception to the rule that a row is given as the table writes it; the first is
+# the padding of the short clock counts of ISS (_INDEX_CLOCK_COUNTS in iss.py).
+_INDEX_TIMES = ('START_TIME', 'STOP_TIME')
+
+_MS_PER_DAY = 86400 * 1000
+
+
+def _iso_times(value, *, text=False):
+    """A value of a label, a header or an index row with every time in it given as text
+    in one standard form.
+
+    A date and time becomes the ISO 8601 calendar date and time of day in UTC, always
+    to three decimals of the second, with a final "Z", such as
+    "2005-01-16T13:01:59.864Z". A time given to the second gains ".000", and one given
+    to more than three decimals is rounded to the nearest millisecond, half a
+    millisecond up. A time of day in the leap second at the end of a day is written as
+    23:59:60. A date without a time of day becomes "YYYY-MM-DD", and a time of day
+    without a date "hh:mm:ss.sssZ". A time with a time zone is converted to UTC.
+
+    Parameters:
+        value (Any): The value: a :class:`datetime.datetime`, :class:`datetime.date` or
+            :class:`datetime.time`, as the PDS3 label parser gives a time; a dictionary,
+            list, tuple or set, each value inside which is converted in the same way; or
+            any other value, which is unchanged.
+        text (bool, optional): True to convert text that is a valid date and time too,
+            with the date as the year and day of the year or as the year, month and
+            day, the seconds with or without decimals, and with or without a final "Z",
+            as the VICAR headers and the index tables write a time. Text that is not a
+            valid date and time, such as "0000-000T00:00:00.000Z" with its day number
+            000, is unchanged.
+
+    Returns:
+        Any: The value with its times converted, in a copy if `value` is a container.
+    """
+
+    if isinstance(value, dict):
+        return {key: _iso_times(item, text=text) for (key, item) in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return type(value)(_iso_times(item, text=text) for item in value)
+    if isinstance(value, datetime.datetime):
+        day = julian.day_from_ymd(value.year, value.month, value.day)
+        return _iso_from_day_ms(day, _ms_of_day(value))
+    if isinstance(value, datetime.date):
+        return value.isoformat()
+    if isinstance(value, datetime.time):
+        return _clock_text(_ms_of_day(value) % _MS_PER_DAY) + 'Z'
+    if text and isinstance(value, str):
+        return _iso_from_text(value)
+    return value
+
+
+def _ms_of_day(value):
+    """The milliseconds in UTC since the start of the day of a parsed time.
+
+    Parameters:
+        value (datetime.datetime | datetime.time): The time, with or without a time zone.
+
+    Returns:
+        int: The milliseconds since the start of its day, the microseconds rounded to
+        the nearest millisecond, half a millisecond up, less the offset of its time
+        zone; it can be negative or pass the end of the day.
+    """
+
+    ms = (((value.hour * 60 + value.minute) * 60 + value.second) * 1000
+          + (value.microsecond + 500) // 1000)
+    offset = value.utcoffset()
+    if offset is not None:
+        ms -= offset // datetime.timedelta(milliseconds=1)
+    return ms
+
+
+def _iso_from_text(text):
+    """A date and time written as text, in the standard form of :func:`_iso_times`.
+
+    Parameters:
+        text (str): The text.
+
+    Returns:
+        str: The standard form if `text` is a valid date and time as :func:`_iso_times`
+        describes for `text` True; otherwise `text` unchanged.
+    """
+
+    match = _TEXT_TIME.fullmatch(text)
+    if not match:
+        return text
+
+    (year, yday, month, mday, hour, minute, second, decimals) = match.groups()
+    try:
+        if yday is None:
+            day = julian.day_from_ymd(int(year), int(month), int(mday), validate=True)
+        else:
+            day = julian.day_from_yd(int(year), int(yday), validate=True)
+    except ValueError:
+        return text
+
+    (hour, minute, second) = (int(hour), int(minute), int(second))
+    leap = hour == 23 and minute == 59 and julian.seconds_on_day(day) > 86400
+    if hour > 23 or minute > 59 or second > 59 + leap:
+        return text
+
+    # The label's own digits, rounded at the fourth decimal
+    decimals = decimals or ''
+    ms = int(decimals[:3].ljust(3, '0')) + (decimals[3:4] >= '5')
+    return _iso_from_day_ms(day, ((hour * 60 + minute) * 60 + second) * 1000 + ms)
+
+
+def _iso_from_day_ms(day, ms):
+    """The standard form of :func:`_iso_times` of a day and a time on it.
+
+    Parameters:
+        day (int): The day number of julian.
+        ms (int): The milliseconds since the start of the day in UTC, which can be
+            negative or pass the end of the day by less than a day.
+
+    Returns:
+        str: The date and time, such as "2005-01-16T13:01:59.864Z".
+    """
+
+    if ms < 0:
+        day -= 1
+        ms += julian.seconds_on_day(day) * 1000
+    elif ms >= julian.seconds_on_day(day) * 1000:
+        ms -= julian.seconds_on_day(day) * 1000
+        day += 1
+    (year, month, mday) = julian.ymd_from_day(day)
+    return f'{year:04d}-{month:02d}-{mday:02d}T{_clock_text(ms)}Z'
+
+
+def _clock_text(ms):
+    """The time of day of a number of milliseconds since the start of the day.
+
+    Parameters:
+        ms (int): The milliseconds, fewer than in the day; those after 86,400 seconds
+            fall in a leap second.
+
+    Returns:
+        str: The time of day, as "hh:mm:ss.sss"; 23:59:60 in a leap second.
+    """
+
+    (sec, ms) = divmod(ms, 1000)
+    hour = min(sec // 3600, 23)
+    minute = min((sec - 3600 * hour) // 60, 59)
+    second = sec - 3600 * hour - 60 * minute
+    return f'{hour:02d}:{minute:02d}:{second:02d}.{ms:03d}'
+
+
+def _iso_row_times(row_dict):
+    """An index row with its start and stop times in the standard form of the labels.
+
+    Parameters:
+        row_dict (dict[str, Any]): The row, as the index reader gives it. It is not
+            modified.
+
+    Returns:
+        dict[str, Any]: A copy of the row in which START_TIME and STOP_TIME are in the
+        standard form of :func:`_iso_times`, each where it is a valid date and time and
+        its "_mask" entry is not True. A masked value, such as a declared null, a value
+        that is not a valid date and time, every "_mask" entry and every other column
+        are as the table gives them.
+    """
+
+    row_dict = dict(row_dict)
+    for key in _INDEX_TIMES:
+        if key in row_dict and not row_dict.get(key + '_mask', False):
+            row_dict[key] = _iso_times(row_dict[key], text=True)
+    return row_dict
 
 ##########################################################################################

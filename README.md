@@ -90,7 +90,11 @@ or index them.
 
 The metadata of each observation is in its `dict` subfield, without the values that a label
 gives for "no value", such as "UNK" or "N/A". The parsed labels themselves are in
-`label_dict` and, for an image file read, `header_dict`.
+`label_dict` and, for an image file read, `header_dict`. Every time that a label or an image
+file gives is text in one form in all three: the date and time of day in UTC, to the
+millisecond, with a final "Z", such as "2005-01-16T13:01:59.864Z"; a date given without a
+time of day is the date alone, such as "2017-12-21". For an observation from an index,
+`dict` holds the index row, whose START_TIME and STOP_TIME are in the same form.
 
 SPICE kernels are loaded only as needed, a month of the mission at a time. A target named
 in the label is repaired where the label is known to be wrong, and an observation of a
