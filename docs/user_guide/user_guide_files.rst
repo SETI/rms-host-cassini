@@ -130,8 +130,9 @@ host. These options are particular to one host:
     ``True``, ``False``, or ``None``, as :doc:`user_guide_products` describes.
 
 ``return_all_planets`` (ISS)
-    True lists in the ``spice_kernels`` subfield the kernels of every planet, and not
-    only those of Jupiter or Saturn, whichever the spacecraft was near.
+    True lists in the ``spice_kernels`` subfield the kernels of the eight planets from
+    Mercury to Neptune, and not only those of Jupiter or Saturn, whichever the spacecraft
+    was near.
 
 ``enclose`` (UVIS)
     True to give one observation for a cube with several windows, as

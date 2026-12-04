@@ -423,8 +423,8 @@ class CassiniISS(oops.Host):
             fast_distortion (bool | None, optional): True to use a pre-inverted
                 polynomial; False to use a dynamically solved polynomial; None to use a
                 :class:`~oops.fov.FlatFOV`.
-            return_all_planets (bool, optional): Include kernels for all planets, not just
-                Jupiter or Saturn.
+            return_all_planets (bool, optional): Include kernels for the eight planets,
+                Mercury to Neptune, not just Jupiter or Saturn.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
                 values to be passed to the :class:`~pdsparser.Pds3Label` parser.
             select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
@@ -613,8 +613,8 @@ class CassiniISS(oops.Host):
             fast_distortion (bool | None, optional): True to use a pre-inverted
                 polynomial; False to use a dynamically solved polynomial; None to use a
                 :class:`~oops.fov.FlatFOV`.
-            return_all_planets (bool, optional): Include kernels for all planets, not just
-                Jupiter or Saturn.
+            return_all_planets (bool, optional): Include kernels for the eight planets,
+                Mercury to Neptune, not just Jupiter or Saturn.
             select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
                 or a tuple of indices and slices to apply to each row's observation,
                 treated as a tuple of one; None for the observation itself.
@@ -749,8 +749,9 @@ class CassiniISS(oops.Host):
                 None to insert no `data`.
             fast_distortion (bool | None): True to use a pre-inverted polynomial; False to
                 use a dynamically solved polynomial; None to use a FlatFOV.
-            return_all_planets (bool): Report the kernels for all planets, not just
-                Jupiter or Saturn, in the `spice_kernels` subfield.
+            return_all_planets (bool): Report the kernels for the eight planets from
+                Mercury to Neptune, not just Jupiter or Saturn, in the `spice_kernels`
+                subfield.
             overrides (dict[str, Any]): The values of the standard overrides, `target`,
                 `lightsource`, `path`, `frame`, `cadence`, `fov`, `calibrations`,
                 `timeshift`, `navigation`, `tracker` and `parallel`, keyed by name, each

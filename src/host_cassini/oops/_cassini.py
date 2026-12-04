@@ -527,8 +527,8 @@ class _Cassini:
         Parameters:
             time (tuple[float, float]): A (start, stop) tuple of times in seconds TDB.
             inst (str | list | tuple): The instrument name, e.g., 'iss'.
-            return_all_planets (bool, optional): Include kernels for all planets not just
-                Jupiter or Saturn.
+            return_all_planets (bool, optional): Include kernels for the eight planets,
+                Mercury to Neptune, not just Jupiter or Saturn.
             ck (bool, optional): True (default) to include CK (pointing) kernels; False to
                 exclude them, e.g. for an observation whose pointing came from a custom
                 cmatrix rather than SPICE, where any furnished CK is unrelated to how the

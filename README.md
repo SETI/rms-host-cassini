@@ -43,7 +43,7 @@ target, and light source that OOPS needs to compute the geometry. It is a produc
 - **One host per instrument**: `CassiniISS` makes a `Snapshot` of an ISS image,
   `CassiniUVIS` makes an observation of a UVIS product, or one for each window of a cube
   with several windows, and `CassiniVIMS` makes a pair of observations of a VIMS cube,
-  one for each channel, VIS and IR.
+  one for each channel, VIS and IR, with None in place of a channel that is off.
 - **Either file of a product**: an ISS image can be opened from its VICAR file or from
   its PDS3 label, and a VIMS cube from the cube file or from its PDS3 label.
 - **Metadata from both labels**: when an ISS label is read together with its image file,
