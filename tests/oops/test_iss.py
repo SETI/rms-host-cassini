@@ -18,8 +18,9 @@ from filecache import FCPath
 from pdsparser import Pds3Label
 import pytest
 import vicar
-from conftest import (approx_time, NAC_HALF_FOV_DEG, PIXELS, WAC_HALF_FOV_DEG, FakeSpice,
-                      FakeSpiceDB, ik_dict, pds3_lines, tdb_in_month, write_table)
+from conftest import (approx_time, NAC_HALF_FOV_DEG, PIXELS, TEST_FILES, WAC_HALF_FOV_DEG,
+                      FakeSpice, FakeSpiceDB, ik_dict, pds3_lines, tdb_in_month,
+                      write_table)
 
 import host_cassini
 import host_cassini.oops
@@ -1420,5 +1421,264 @@ def test_padded_clock_counts_leaves_the_row_unchanged() -> None:
     row = {'SPACECRAFT_CLOCK_START_COUNT': '1.1'}
     CassiniISS._padded_clock_counts(row)
     assert row == {'SPACECRAFT_CLOCK_START_COUNT': '1.1'}
+
+##########################################################################################
+# Archive files (see conftest.py for what was cut from each)
+##########################################################################################
+
+RAW_LABEL = TEST_FILES / 'W1882017443_1_edited.LBL'
+CALIB_LABEL = TEST_FILES / 'W1882017443_1_CALIB_edited.LBL'
+EARLY_LABEL = TEST_FILES / 'N1294639426_1_edited.LBL'
+ISS_INDEX = TEST_FILES / 'COISS_2116_index_edited.lbl'
+
+# The sources of W1882017443_1: the raw and calibrated labels and images, and its row of
+# the index
+WAC_SOURCES = ['W1882017443_1_edited.LBL', 'W1882017443_1_edited.IMG',
+               'W1882017443_1_CALIB_edited.LBL', 'W1882017443_1_CALIB_edited.IMG',
+               'index']
+
+# The subfields that every source of an image gives alike
+ARCHIVE_SUBFIELDS = ('detector', 'sampling', 'filter', 'filter1', 'filter2', 'gain_mode',
+                     'label_target', 'target', 'lightsource', 'observation_id',
+                     'spacecraft_clock_start_count', 'spacecraft_clock_stop_count',
+                     'texp', 'spice_frame_name', 'spice_frame_id', 'calibrations')
+
+# W1882017443_1, as its label gives it; its index row gives the counts as 1882017387.12
+# and 1882017443.12
+WAC_VALUES = {
+    'detector'                    : 'WAC',
+    'sampling'                    : 'SUM4',
+    'filter'                      : 'CB3',
+    'filter1'                     : 'CB3',
+    'filter2'                     : 'CL2',
+    'gain_mode'                   : 2,
+    'label_target'                : 'SATURN',
+    'target'                      : 'SATURN',
+    'lightsource'                 : 'SUN',
+    'observation_id'              : 'ISS_289SA_SHEMMAP001_VIMS',
+    'spacecraft_clock_start_count': '1882017387.120',
+    'spacecraft_clock_stop_count' : '1882017443.120',
+    'texp'                        : 56.,
+    'spice_frame_name'            : 'CASSINI_ISS_WAC',
+    'spice_frame_id'              : -82361,
+    'calibrations'                : [],
+    'uv_shape'                    : (256, 256),
+    'START_TIME'                  : '2017-08-21T13:26:53.590Z',
+    'STOP_TIME'                   : '2017-08-21T13:27:49.590Z',
+    'MISSION_PHASE_NAME'          : 'EXTENDED-EXTENDED MISSION',
+}
+
+# N1294639426_1, an early cruise image. Its label gives the start count 1294639106.000,
+# the stop count less the 320 ms exposure counted as seconds; the test clock reads a
+# count as seconds, so the computed start count is 0.32 s before the stop count. Its
+# header gives the mission phase CHECK_OUT, where its label says SCIENCE CRUISE.
+EARLY_VALUES = {
+    'detector'                    : 'NAC',
+    'sampling'                    : 'SUM4',
+    'filter'                      : 'CLEAR',
+    'filter1'                     : 'CL1',
+    'filter2'                     : 'CL2',
+    'gain_mode'                   : 0,
+    'label_target'                : 'SKY',
+    'target'                      : 'NONE',
+    'lightsource'                 : 'SUN',
+    'observation_id'              : 'ICO_NOISY',
+    'spacecraft_clock_start_count': '1294639425.680',
+    'spacecraft_clock_stop_count' : '1294639426.000',
+    'texp'                        : 0.32,
+    'spice_frame_name'            : 'CASSINI_ISS_NAC',
+    'spice_frame_id'              : -82360,
+    'calibrations'                : [],
+    'uv_shape'                    : (256, 256),
+    'START_TIME'                  : '1999-01-10T05:59:04.167Z',
+    'STOP_TIME'                   : '1999-01-10T05:59:04.167Z',
+    'MISSION_PHASE_NAME'          : 'CHECK OUT',
+}
+
+# The files of the rows of the cut-down index, in index order
+ISS_INDEX_FILES = ['N1881830414_1.IMG', 'N1881896723_1.IMG', 'W1882017443_1.IMG',
+                   'N1882154660_1.IMG', 'N1882166287_1.IMG', 'N1883051935_1.IMG']
+
+
+def iss_index_row(basename: str) -> oops.observation.Snapshot:
+    """The Snapshot of the row of the cut-down COISS_2116 index for the named file."""
+
+    row: oops.observation.Snapshot = next(obs for obs in CassiniISS.from_index(ISS_INDEX)
+                                          if obs.basename == basename)
+    return row
+
+
+def wac_source(source: str) -> oops.observation.Snapshot:
+    """The Snapshot of W1882017443_1 from a file of `WAC_SOURCES`, or from its index
+    row."""
+
+    if source == 'index':
+        return iss_index_row('W1882017443_1.IMG')
+    obs: oops.observation.Snapshot = CassiniISS.from_file(TEST_FILES / source)
+    return obs
+
+
+def archive_values(obs: oops.observation.Snapshot) -> dict[str, Any]:
+    """The values of an image that every source gives alike: its `ARCHIVE_SUBFIELDS`, the
+    shape of its FOV, and three items of its `dict`."""
+
+    values = {name: getattr(obs, name) for name in ARCHIVE_SUBFIELDS}
+    values['uv_shape'] = tuple(obs.fov.uv_shape.vals)
+    for key in ('START_TIME', 'STOP_TIME', 'MISSION_PHASE_NAME'):
+        values[key] = obs.dict[key]
+    return values
+
+
+@pytest.mark.parametrize('source', WAC_SOURCES)
+def test_archive_wac_values(source: str) -> None:
+    """Every source of W1882017443_1 gives the values of its label."""
+
+    assert archive_values(wac_source(source)) == WAC_VALUES
+
+
+@pytest.mark.parametrize('source', WAC_SOURCES)
+def test_archive_wac_times(source: str) -> None:
+    """Every source of W1882017443_1 gives its 56 s exposure from its START_TIME."""
+
+    tstart = julian.tdb_from_iso('2017-08-21T13:26:53.590')
+    assert wac_source(source).time == approx_time((tstart, tstart + 56.))
+
+
+@pytest.mark.parametrize('product', ['W1882017443_1', 'W1882017443_1_CALIB'])
+def test_archive_wac_label_and_image_give_one_array(product: str) -> None:
+    """The label and the image give the same array, which the image's VICAR header
+    locates; the calibrated label's ^IMAGE pointer is one record short of it."""
+
+    label = CassiniISS.from_file(TEST_FILES / f'{product}_edited.LBL')
+    image = CassiniISS.from_file(TEST_FILES / f'{product}_edited.IMG')
+    assert np.array_equal(label.data, image.data)
+
+
+def test_archive_wac_raw_array() -> None:
+    """The raw array is the first 32 lines of 8-bit values."""
+
+    obs = CassiniISS.from_file(RAW_LABEL)
+    assert obs.data.shape == (32, 256)
+    assert obs.data[2, 0] == 144
+
+
+def test_archive_wac_calibrated_array() -> None:
+    """The calibrated array holds the 32-bit I/F values."""
+
+    obs = CassiniISS.from_file(CALIB_LABEL)
+    assert obs.data.dtype == np.float32
+    assert obs.data[0, 0] == pytest.approx(0.006772391)
+
+
+def test_archive_wac_label_paths() -> None:
+    """Given the raw label, the file subfields name the image and the label."""
+
+    obs = CassiniISS.from_file(RAW_LABEL)
+    image = TEST_FILES / 'W1882017443_1_edited.IMG'
+    assert obs.filepath == FCPath(image)
+    assert obs.basename == 'W1882017443_1_edited.IMG'
+    assert obs.image_url == FCPath(image).absolute().as_posix()
+    assert obs.image_abspath == image.resolve()
+    assert obs.label_url == FCPath(RAW_LABEL).absolute().as_posix()
+    assert obs.label_abspath == RAW_LABEL.resolve()
+
+
+def test_archive_wac_label_pointer_is_corrected() -> None:
+    """The raw label's ^DESCRIPTION = "../../label/vicar2.txt" keeps the file name."""
+
+    obs = CassiniISS.from_file(RAW_LABEL)
+    assert obs.label_dict['IMAGE_HEADER']['^DESCRIPTION'] == 'vicar2.txt'
+
+
+def test_archive_wac_calibrated_label_creation_time() -> None:
+    """The calibrated label's own creation time is used, where the header keeps the
+    raw product's."""
+
+    obs = CassiniISS.from_file(CALIB_LABEL)
+    assert obs.dict['PRODUCT_CREATION_TIME'] == '2019-06-11T18:41:17.000Z'
+    assert obs.header_dict['PRODUCT_CREATION_TIME'] == '2017-08-22T11:25:56.000Z'
+
+
+def test_archive_wac_fill_temperature() -> None:
+    """The back optics temperature of -999 is missing in `dict`."""
+
+    obs = CassiniISS.from_file(CALIB_LABEL)
+    assert obs.label_dict['OPTICS_TEMPERATURE'] == [6.34178, -999.]
+    assert obs.dict['OPTICS_TEMPERATURE'] == [6.34178, None]
+
+
+@pytest.mark.parametrize('suffix', ['LBL', 'IMG'])
+def test_archive_early_cruise_values(suffix: str) -> None:
+    """The early cruise label and its older VICAR header give the same values."""
+
+    obs = CassiniISS.from_file(TEST_FILES / f'N1294639426_1_edited.{suffix}')
+    assert archive_values(obs) == EARLY_VALUES
+
+
+def test_archive_early_cruise_times() -> None:
+    """The early cruise exposure of 320 ms ends at IMAGE_TIME, which is also its
+    START_TIME."""
+
+    tstop = julian.tdb_from_iso('1999-01-10T05:59:04.167')
+    obs = CassiniISS.from_file(EARLY_LABEL)
+    assert obs.time == approx_time((tstop - 0.32, tstop))
+
+
+def test_archive_early_cruise_array() -> None:
+    """The early cruise array is the first 32 lines of 16-bit values."""
+
+    obs = CassiniISS.from_file(EARLY_LABEL)
+    assert obs.data.shape == (32, 256)
+    assert obs.data[2, 0] == 26
+
+
+def test_archive_iss_index_rows() -> None:
+    """The cut-down index gives one Snapshot per row, in index order."""
+
+    assert [obs.basename for obs in CassiniISS.from_index(ISS_INDEX)] == ISS_INDEX_FILES
+
+
+def test_archive_iss_index_targets() -> None:
+    """The rows' targets: a ring observation, TITAN, SATURN, "SKY", THRYMR and "UNK"."""
+
+    targets = [obs.target for obs in CassiniISS.from_index(ISS_INDEX)]
+    assert targets == ['SATURN_RING_PLANE', 'TITAN', 'SATURN', 'NONE', 'THRYMR', 'NONE']
+
+
+def test_archive_iss_index_pads_a_short_start_count() -> None:
+    """The start count 1881896723.03 is padded; the stop count has three digits."""
+
+    obs = iss_index_row('N1881896723_1.IMG')
+    assert obs.spacecraft_clock_start_count == '1881896723.030'
+    assert obs.spacecraft_clock_stop_count == '1881896723.125'
+
+
+def test_archive_iss_index_disabled_shutter() -> None:
+    """With the shutter disabled, the 220 s exposure starts at START_TIME."""
+
+    tstart = julian.tdb_from_iso('2017-08-23T06:48:32.637')
+    obs = iss_index_row('N1882166287_1.IMG')
+    assert obs.time == approx_time((tstart, tstart + 220.))
+
+
+def test_archive_iss_index_row_paths() -> None:
+    """A row names its image by the volume and the path in it, and nothing else."""
+
+    obs = iss_index_row('W1882017443_1.IMG')
+    assert obs.filepath == 'COISS_2116/data/1881962678_1882020437/W1882017443_1.IMG'
+    assert {'image_url', 'image_abspath', 'label_url', 'label_abspath'} & set(
+        obs.subfields) == set()
+
+
+def test_archive_iss_host_from_file() -> None:
+    """oops.Host.from_file reads the raw label with the ISS host."""
+
+    assert oops.Host.from_file(RAW_LABEL).basename == 'W1882017443_1_edited.IMG'
+
+
+def test_archive_iss_host_from_index() -> None:
+    """oops.Host.from_index reads the cut-down index with the ISS host."""
+
+    assert [obs.basename for obs in oops.Host.from_index(ISS_INDEX)] == ISS_INDEX_FILES
 
 ##########################################################################################

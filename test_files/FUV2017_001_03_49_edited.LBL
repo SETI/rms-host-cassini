@@ -1,0 +1,101 @@
+PDS_VERSION_ID                  = PDS3
+RECORD_TYPE                     = FIXED_LENGTH
+RECORD_BYTES                    = 131072
+FILE_RECORDS                    = 1
+PRODUCT_ID                      = "FUV2017_001_03_49"
+SPACECRAFT_CLOCK_START_COUNT    = "1/1861937837.32"
+SPACECRAFT_CLOCK_STOP_COUNT     = "UNK"
+START_TIME                      = 2017-001T03:49:53.166
+STOP_TIME                       = 2017-001T06:06:25.041
+DATA_SET_ID                     = "CO-S-UVIS-2-CUBE-V1.4"
+TARGET_NAME                     = "SOLAR WIND"
+INSTRUMENT_HOST_NAME            = "CASSINI_ORBITER"
+INSTRUMENT_NAME                 = "ULTRAVIOLET IMAGING SPECTROGRAPH"
+INSTRUMENT_ID                   = "UVIS"
+OBSERVATION_ID                  = 210564
+MISSION_PHASE_NAME              = XXM
+PRODUCT_CREATION_TIME           = 2017-355
+INTEGRATION_DURATION            = 8191.875 <SECOND>
+COMPRESSION_TYPE                = "SQRT_9"
+HI_VOLTAGE_POWER_SUPPLY_STATE   = ON
+OCCULTATION_PORT_STATE          = "N/A"
+SLIT_STATE                      = HIGH_RESOLUTION
+TEST_PULSE_STATE                = OFF
+ODC_ID                          = 1209
+DESCRIPTION                     = "
+  This file was produced by the Cassini UVIS team at the Laboratory
+  for Atmospheric and Space Physics (LASP) at the University of Colorado
+  at Boulder.  For a description of hardware and scientific objectives,
+  refer to the Cassini UVIS instrument paper The Cassini Ultraviolet
+  Imaging Spectrograph Investigation, Space Science Reviews, 115, 299-361,
+  by L. W. Esposito et. al."
+ 
+RIGHT_ASCENSION           = "N/A" /* interplanetary Hydrogen survey */
+DECLINATION               = "N/A" /* interplanetary Hydrogen survey */
+SUB_SOLAR_LATITUDE        = "N/A" /* interplanetary Hydrogen survey */
+SUB_SOLAR_LONGITUDE       = "N/A" /* interplanetary Hydrogen survey */
+SUB_SPACECRAFT_LATITUDE   = "N/A" /* interplanetary Hydrogen survey */
+SUB_SPACECRAFT_LONGITUDE  = "N/A" /* interplanetary Hydrogen survey */
+PHASE_ANGLE               = "N/A" /* interplanetary Hydrogen survey */
+EMISSION_ANGLE            = "N/A" /* interplanetary Hydrogen survey */
+INCIDENCE_ANGLE           = "N/A" /* interplanetary Hydrogen survey */
+CENTRAL_BODY_DISTANCE     = "N/A" /* interplanetary Hydrogen survey */
+SC_PLANET_POSITION_VECTOR =   
+(-406034.46<KM>, 492652.12<KM>, -494515.35<KM>) /* SATURN */
+SC_PLANET_VELOCITY_VECTOR =   
+(1.6439818<KM/S>, -6.1403020<KM/S>, 0.78283773<KM/S>) /* SATURN */
+SC_SUN_POSITION_VECTOR    =   
+(-2.7902978e+08<KM>, -1.3698210e+09<KM>, -5.5307000e+08<KM>)
+SC_SUN_VELOCITY_VECTOR    =   
+(7.4628723<KM/S>, 4.4095325<KM/S>, -1.6399152<KM/S>)
+SC_TARGET_POSITION_VECTOR =   
+"N/A" /* interplanetary Hydrogen survey */
+SC_TARGET_VELOCITY_VECTOR =   
+"N/A" /* interplanetary Hydrogen survey */
+PLANET_CENTER_POSITION_VECTOR =   
+"N/A" /* interplanetary Hydrogen survey */
+PLANET_CENTER_VELOCITY_VECTOR =   
+"N/A" /* interplanetary Hydrogen survey */
+^QUBE                           = "FUV2017_001_03_49_edited.DAT"
+OBJECT                          = QUBE
+  AXES                          = 3
+  AXIS_NAME                     = (BAND, LINE, SAMPLE)
+  CORE_ITEMS                    = (1024, 64, 1)
+  CORE_ITEM_BYTES               = 2
+  CORE_ITEM_TYPE                = MSB_UNSIGNED_INTEGER
+  CORE_BASE                     = 0.0
+  CORE_MULTIPLIER               = 1.0
+  CORE_VALID_MINIMUM            = "N/A"
+  CORE_NULL                     = -1
+  CORE_LOW_REPR_SATURATION      = "N/A"
+  CORE_LOW_INSTR_SATURATION     = "N/A"
+  CORE_HIGH_INSTR_SATURATION    = "N/A"
+  CORE_HIGH_REPR_SATURATION     = "N/A"
+  CORE_NAME                     = RAW_DATA_NUMBER
+  CORE_UNIT                     = "COUNTS/BIN"
+  BAND_BIN_CENTER               = "N/A"
+  SUFFIX_BYTES                  = 4
+  SUFFIX_ITEMS                  = (0,0,0)
+  DESCRIPTION                   = "This UVIS Qube is a 3 dimensional matrix
+    of 2 byte integers.  The Qube represents a time series of two dimensional
+    (spectral x spatial) matrices.  Each two dimensional matrix is made up of
+    counts taken by the detector during a fixed time interval.  The fixed
+    time interval is specified in the INTEGRATION_DURATION keyword.  If the
+    two dimensional matrix has a LINE magnitude of 1 then the Qube is a time
+    series of spectra.  The region of the detector in which data was taken is
+    defined by the ...CORNER keywords.
+       This object is organized so that a sequence of 1024 2-byte numbers
+    forms a horizontal line (the BAND dimension), a sequence of 64 lines
+    forms an BANDxLINE spectral-spatial matrix, and sequence of 1 of
+    these matrices, forms a (1024x64x1)  Qube.
+      The purpose of this observation is to measure the response of the
+  EUV and FUV detectors to internally-scattered IPH emission and RTG
+  noise, in order to monitor and improve the detector's flat-field."
+  UL_CORNER_LINE                = 0
+  UL_CORNER_BAND                = 0
+  LR_CORNER_LINE                = 63
+  LR_CORNER_BAND                = 1023
+  BAND_BIN                      = 1
+  LINE_BIN                      = 1
+END_OBJECT                      = QUBE
+END

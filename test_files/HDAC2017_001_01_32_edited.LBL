@@ -1,0 +1,82 @@
+PDS_VERSION_ID                  = PDS3
+RECORD_TYPE                     = FIXED_LENGTH
+RECORD_BYTES                    = 2
+FILE_RECORDS                    = 480
+PRODUCT_ID                      = "HDAC2017_001_01_32"
+SPACECRAFT_CLOCK_START_COUNT    = "1/1861929566.0"
+SPACECRAFT_CLOCK_STOP_COUNT     = "UNK"
+START_TIME                      = 2017-001T01:32:02.094
+STOP_TIME                       = 2017-001T01:32:06.094
+DATA_SET_ID                     = "CO-S-UVIS-2-SSB-V1.4"
+TARGET_NAME                     = "SOLAR WIND"
+INSTRUMENT_HOST_NAME            = "CASSINI_ORBITER"
+INSTRUMENT_NAME                 = "ULTRAVIOLET IMAGING SPECTROGRAPH"
+INSTRUMENT_ID                   = "UVIS"
+OBSERVATION_ID                  = 210562
+MISSION_PHASE_NAME              = XXM
+PRODUCT_CREATION_TIME           = 2017-355
+DWELL_TIME                      = 1
+COMPRESSION_TYPE                = "NONE"
+HI_VOLTAGE_POWER_SUPPLY_STATE   = ON
+ODC_ID                          = 116
+DESCRIPTION                     = "
+  This file was produced by the Cassini UVIS team at the Laboratory
+  for Atmospheric and Space Physics (LASP) at the University of Colorado
+  at Boulder.  For a description of hardware and scientific objectives,
+  refer to the Cassini UVIS instrument paper The Cassini Ultraviolet
+  Imaging Spectrograph Investigation, Space Science Reviews, 115, 299-361,
+  by L. W. Esposito et. al."
+ 
+^TIME_SERIES                    = "HDAC2017_001_01_32_edited.DAT"
+RIGHT_ASCENSION           = "N/A" /* interplanetary Hydrogen survey */
+DECLINATION               = "N/A" /* interplanetary Hydrogen survey */
+SUB_SOLAR_LATITUDE        = "N/A" /* interplanetary Hydrogen survey */
+SUB_SOLAR_LONGITUDE       = "N/A" /* interplanetary Hydrogen survey */
+SUB_SPACECRAFT_LATITUDE   = "N/A" /* interplanetary Hydrogen survey */
+SUB_SPACECRAFT_LONGITUDE  = "N/A" /* interplanetary Hydrogen survey */
+PHASE_ANGLE               = "N/A" /* interplanetary Hydrogen survey */
+EMISSION_ANGLE            = "N/A" /* interplanetary Hydrogen survey */
+INCIDENCE_ANGLE           = "N/A" /* interplanetary Hydrogen survey */
+CENTRAL_BODY_DISTANCE     = "N/A" /* interplanetary Hydrogen survey */
+SC_PLANET_POSITION_VECTOR =   
+(-418670.02<KM>, 542246.09<KM>, -499825.89<KM>) /* SATURN */
+SC_PLANET_VELOCITY_VECTOR =   
+(1.4157944<KM/S>, -5.8542725<KM/S>, 0.50752430<KM/S>) /* SATURN */
+SC_SUN_POSITION_VECTOR    =   
+(-2.7909240e+08<KM>, -1.3698563e+09<KM>, -5.5305751e+08<KM>)
+SC_SUN_VELOCITY_VECTOR    =   
+(7.6758450<KM/S>, 4.1316379<KM/S>, -1.3860500<KM/S>)
+SC_TARGET_POSITION_VECTOR =   
+"N/A" /* interplanetary Hydrogen survey */
+SC_TARGET_VELOCITY_VECTOR =   
+"N/A" /* interplanetary Hydrogen survey */
+PLANET_CENTER_POSITION_VECTOR =   
+"N/A" /* interplanetary Hydrogen survey */
+PLANET_CENTER_VELOCITY_VECTOR =   
+"N/A" /* interplanetary Hydrogen survey */
+/* UVIS HDAC channel Time Series Object Definition */
+OBJECT                       = TIME_SERIES
+  INTERCHANGE_FORMAT         = BINARY
+  ROWS                       = 480
+  COLUMNS                    = 1
+  ROW_BYTES                  = 2
+  SAMPLING_PARAMETER_NAME    = TIME
+  SAMPLING_PARAMETER_UNIT    = MILLISECOND
+  SAMPLING_PARAMETER_INTERVAL= 125
+  D_LEVEL                    = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  H_LEVEL                    = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  DESCRIPTION                = "A sequence of counts from UVIS HDAC.  Each
+    measurement was acquired over a 125 millisecond period.
+    In this observation the HDAC is in photometer mode.  Each measurement
+    was acquired over a time period given by the SAMPLING_PARAMETER_INTERVAL.
+      The purpose of this observation is to measure the response of the
+  EUV and FUV detectors to internally-scattered IPH emission and RTG
+  noise, in order to monitor and improve the detector's flat-field."
+  OBJECT                     = COLUMN
+    NAME                     = PHOTOMETER_COUNTS
+    DATA_TYPE                = MSB_UNSIGNED_INTEGER
+    START_BYTE               = 1
+    BYTES                    = 2
+  END_OBJECT                 = COLUMN
+END_OBJECT                   = TIME_SERIES
+END

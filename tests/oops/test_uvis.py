@@ -12,7 +12,8 @@ import julian
 import numpy as np
 import oops
 import pytest
-from conftest import approx_time, FakeSpice, FakeSpiceDB, pds3_lines, write_table
+from conftest import (approx_time, TEST_FILES, FakeSpice, FakeSpiceDB, pds3_lines,
+                      write_table)
 from filecache import FCPath
 from pdsparser import Pds3Label
 
@@ -781,5 +782,211 @@ def test_unsupported_spectrum(tmp_path: pathlib.Path, old: str, new: str,
     path.write_text(path.read_text().replace(old, new))
     with pytest.raises(oops.host.HostFormatError, match=message):
         CassiniUVIS.from_file(path)
+
+##########################################################################################
+# Archive files (see conftest.py for what was cut from each)
+##########################################################################################
+
+QUBE_LABEL = TEST_FILES / 'FUV2017_001_03_49_edited.LBL'
+HDAC_LABEL = TEST_FILES / 'HDAC2017_001_01_32_edited.LBL'
+UVIS_INDEX = TEST_FILES / 'COUVIS_0058_index_edited.lbl'
+
+# The products of the rows of the cut-down index, in index order
+UVIS_INDEX_PRODUCTS = ['HDAC2017_001_01_32', 'HDAC2017_001_01_33', 'FUV2017_001_03_49',
+                       'EUV2017_001_03_49', 'HDAC2017_001_05_29', 'HDAC2017_001_05_30']
+UVIS_INDEX_LABELS = [name + '.LBL' for name in UVIS_INDEX_PRODUCTS]
+
+# The subfields that the label and the index row of a product give alike
+UVIS_SUBFIELDS = ('detector', 'product_type', 'line_window', 'line_bin', 'band_window',
+                  'band_bin', 'samples', 'label_target', 'target', 'lightsource',
+                  'spice_frame_name', 'spice_frame_id')
+
+# FUV2017_001_03_49, a QUBE of all 64 lines and 1024 bands and a single sample; the
+# target "SOLAR WIND" is no body
+QUBE_VALUES = {
+    'detector'        : 'FUV',
+    'product_type'    : 'QUBE',
+    'line_window'     : (0, 64),
+    'line_bin'        : 1,
+    'band_window'     : (0, 1024),
+    'band_bin'        : 1,
+    'samples'         : 1,
+    'label_target'    : 'SOLAR WIND',
+    'target'          : 'NONE',
+    'lightsource'     : 'SUN',
+    'spice_frame_name': 'CASSINI_UVIS_FUV',
+    'spice_frame_id'  : -82840,
+    'shape'           : (64, 1, 1024),
+    'uv_shape'        : (1, 64),
+    'START_TIME'      : '2017-01-01T03:49:53.166Z',
+    'STOP_TIME'       : '2017-01-01T06:06:25.041Z',
+}
+
+# HDAC2017_001_01_32, a time series of 480 samples
+HDAC_VALUES = {
+    'detector'        : 'HDAC',
+    'product_type'    : 'TIME_SERIES',
+    'line_window'     : None,
+    'line_bin'        : None,
+    'band_window'     : None,
+    'band_bin'        : None,
+    'samples'         : 480,
+    'label_target'    : 'SOLAR WIND',
+    'target'          : 'NONE',
+    'lightsource'     : 'SUN',
+    'spice_frame_name': 'CASSINI_UVIS_HDAC',
+    'spice_frame_id'  : -82845,
+    'shape'           : (480,),
+    'uv_shape'        : (1, 1),
+    'START_TIME'      : '2017-01-01T01:32:02.094Z',
+    'STOP_TIME'       : '2017-01-01T01:32:06.094Z',
+}
+
+
+def uvis_index_row(product: str) -> Any:
+    """The observation of the row of the cut-down COUVIS_0058 index for the named
+    product."""
+
+    return next(obs for obs in CassiniUVIS.from_index(UVIS_INDEX)
+                if obs.basename == product + '.LBL')
+
+
+def uvis_source(label: pathlib.Path, source: str) -> Any:
+    """The observation of the product of an archive label, from the label ('file') or
+    from its row of the index ('index')."""
+
+    if source == 'index':
+        return uvis_index_row(label.name.removesuffix('_edited.LBL'))
+    return CassiniUVIS.from_file(label)
+
+
+def uvis_values(obs: Any) -> dict[str, Any]:
+    """The values that the label and the index row of a product give alike: its
+    `UVIS_SUBFIELDS`, its shape, the shape of its FOV, and its start and stop times."""
+
+    values = {name: getattr(obs, name) for name in UVIS_SUBFIELDS}
+    values['shape'] = tuple(obs.shape)
+    values['uv_shape'] = tuple(obs.fov.uv_shape.vals)
+    for key in ('START_TIME', 'STOP_TIME'):
+        values[key] = obs.dict[key]
+    return values
+
+
+@pytest.mark.parametrize(('label', 'expected'), [
+    (QUBE_LABEL, QUBE_VALUES),
+    (HDAC_LABEL, HDAC_VALUES),
+], ids=['qube', 'hdac'])
+@pytest.mark.parametrize('source', ['file', 'index'])
+def test_archive_uvis_values(label: pathlib.Path, expected: dict[str, Any],
+                             source: str) -> None:
+    """The label and the index row of each product give the same values."""
+
+    assert uvis_values(uvis_source(label, source)) == expected
+
+
+@pytest.mark.parametrize('source', ['file', 'index'])
+def test_archive_uvis_qube_times(source: str) -> None:
+    """The QUBE's one sample lasts INTEGRATION_DURATION, 8191.875 s, from START_TIME;
+    STOP_TIME is that long after START_TIME."""
+
+    tstart = julian.tdb_from_iso('2017-01-01T03:49:53.166')
+    assert uvis_source(QUBE_LABEL, source).time == approx_time((tstart,
+                                                               tstart + 8191.875))
+
+
+@pytest.mark.parametrize('source', ['file', 'index'])
+def test_archive_uvis_hdac_times(source: str) -> None:
+    """The HDAC samples are 125 ms apart: the label's SAMPLING_PARAMETER_INTERVAL, and
+    the row's DWELL_TIME of 1 times 125 ms."""
+
+    tstart = julian.tdb_from_iso('2017-01-01T01:32:02.094')
+    assert uvis_source(HDAC_LABEL, source).time == approx_time((tstart,
+                                                               tstart + 480 * 0.125))
+
+
+def test_archive_uvis_hdac_dwell_time() -> None:
+    """A row with DWELL_TIME 32 gives samples 4 s apart, as the label's
+    SAMPLING_PARAMETER_INTERVAL of 4000 ms does."""
+
+    tstart = julian.tdb_from_iso('2017-01-01T01:33:25.218')
+    obs = uvis_index_row('HDAC2017_001_01_33')
+    assert obs.time == approx_time((tstart, tstart + 3536 * 4.))
+
+
+def test_archive_uvis_qube_data() -> None:
+    """The QUBE's array is in (line, sample, band) order; its largest count is 420."""
+
+    obs = CassiniUVIS.from_file(QUBE_LABEL)
+    assert obs.data.shape == (64, 1, 1024)
+    assert obs.data[45, 0, 130] == 420
+
+
+def test_archive_uvis_hdac_data() -> None:
+    """The HDAC array holds the photometer counts."""
+
+    obs = CassiniUVIS.from_file(HDAC_LABEL)
+    assert obs.data[:5].tolist() == [52, 282, 311, 235, 253]
+
+
+def test_archive_uvis_qube_paths() -> None:
+    """The file subfields name the data file and the label."""
+
+    obs = CassiniUVIS.from_file(QUBE_LABEL)
+    data = TEST_FILES / 'FUV2017_001_03_49_edited.DAT'
+    assert obs.filepath == FCPath(data)
+    assert obs.basename == 'FUV2017_001_03_49_edited.DAT'
+    assert obs.image_url == FCPath(data).absolute().as_posix()
+    assert obs.image_abspath == data.resolve()
+    assert obs.label_url == FCPath(QUBE_LABEL).absolute().as_posix()
+    assert obs.label_abspath == QUBE_LABEL.resolve()
+
+
+@pytest.mark.parametrize(('source', 'expected'), [
+    ('file', 210564),
+    ('index', 'UVIS_255SW_IPHSURVEY003_RIDER'),
+])
+def test_archive_uvis_observation_id(source: str, expected: Any) -> None:
+    """The label gives OBSERVATION_ID as a number, the supplement as the name."""
+
+    assert uvis_source(QUBE_LABEL, source).observation_id == expected
+
+
+def test_archive_uvis_creation_date() -> None:
+    """The label's PRODUCT_CREATION_TIME of 2017-355, a date alone, is the date."""
+
+    assert CassiniUVIS.from_file(QUBE_LABEL).dict['PRODUCT_CREATION_TIME'] == '2017-12-21'
+
+
+def test_archive_uvis_index_pairs_rows_by_product() -> None:
+    """Each index row, in index order, gets the supplement row of its own product,
+    which lists them in another order: the index's FILE_NAME and the supplement's
+    FILE_SPECIFICATION_NAME, which gives `basename`, name the same product."""
+
+    rows = list(CassiniUVIS.from_index(UVIS_INDEX))
+    assert [obs.dict['FILE_NAME'] for obs in rows] == [
+        f'/COUVIS_0058/DATA/D2017_001/{name}.LBL' for name in UVIS_INDEX_PRODUCTS]
+    assert [obs.basename for obs in rows] == UVIS_INDEX_LABELS
+
+
+def test_archive_uvis_index_row_paths() -> None:
+    """A row names its label by the volume and the path in it, and nothing else."""
+
+    obs = uvis_index_row('FUV2017_001_03_49')
+    assert obs.filepath == 'COUVIS_0058/DATA/D2017_001/FUV2017_001_03_49.LBL'
+    assert {'image_url', 'image_abspath', 'label_url', 'label_abspath'} & set(
+        obs.subfields) == set()
+
+
+def test_archive_uvis_host_from_file() -> None:
+    """oops.Host.from_file reads the QUBE's label with the UVIS host."""
+
+    assert oops.Host.from_file(QUBE_LABEL).basename == 'FUV2017_001_03_49_edited.DAT'
+
+
+def test_archive_uvis_host_from_index() -> None:
+    """oops.Host.from_index reads the cut-down index with the UVIS host."""
+
+    rows = oops.Host.from_index(UVIS_INDEX)
+    assert [obs.basename for obs in rows] == UVIS_INDEX_LABELS
 
 ##########################################################################################

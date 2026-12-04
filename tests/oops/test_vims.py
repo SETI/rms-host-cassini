@@ -12,7 +12,8 @@ import julian
 import numpy as np
 import oops
 import pytest
-from conftest import approx_time, FakeSpice, FakeSpiceDB, pds3_lines, write_table
+from conftest import (approx_time, TEST_FILES, FakeSpice, FakeSpiceDB, pds3_lines,
+                      write_table)
 from filecache import FCPath
 from oops.host import HostFormatError, HostIndexError, WrongHostError
 from pdsparser import Pds3Label
@@ -1104,5 +1105,194 @@ def test_overwritten_channel_refused(
                            OVERWRITTEN_CHANNEL_FLAG='ON', POWER_STATE_FLAG=power)
     with pytest.raises(HostFormatError, match=message):
         CassiniVIMS.from_file(path)
+
+##########################################################################################
+# Archive files (see conftest.py for what was cut from each)
+##########################################################################################
+
+CUBE_LABEL = TEST_FILES / 'v1880282410_1_edited.lbl'
+CUBE = TEST_FILES / 'v1880282410_1_edited.qub'
+SEGMENT_LABEL = TEST_FILES / 'v1880282514_1_001_edited.lbl'
+VIMS_INDEX = TEST_FILES / 'COVIMS_0093_index_edited.lbl'
+
+# The labels of the rows of the cut-down index, in index order
+VIMS_INDEX_FILES = ['v1877829861_1.lbl', 'v1878577784_1.lbl', 'v1880282359_1.lbl',
+                    'v1880282514_1_001.lbl', 'v1880282514_1_002.lbl',
+                    'v1880282514_1_003.lbl', 'v1880282410_1.lbl', 'v1880282514_1_004.lbl']
+
+# The values of v1880282410_1 that its label, its cube and its index row give alike, for
+# the (VIS, IR) channels
+CUBE_VALUES = {
+    'VIS': {'type': 'TimedImage', 'detector': 'VIS', 'sampling': 'NORMAL',
+            'label_target': 'ENCELADUS', 'target': 'ENCELADUS', 'lightsource': 'SUN',
+            'observation_id': 'VIMS_286EN_SPOLE001', 'spice_frame_name': 'CASSINI_VIMS_V',
+            'spice_frame_id': -82370, 'uv_shape': (10, 4),
+            'START_TIME': '2017-08-01T11:30:47.891Z',
+            'STOP_TIME': '2017-08-01T11:31:36.413Z'},
+    'IR': {'type': 'TimedImage', 'detector': 'IR', 'sampling': 'NORMAL',
+           'label_target': 'ENCELADUS', 'target': 'ENCELADUS', 'lightsource': 'SUN',
+           'observation_id': 'VIMS_286EN_SPOLE001', 'spice_frame_name': 'CASSINI_VIMS_IR',
+           'spice_frame_id': -82371, 'uv_shape': (10, 4),
+           'START_TIME': '2017-08-01T11:30:47.891Z',
+           'STOP_TIME': '2017-08-01T11:31:36.413Z'},
+}
+
+
+def vims_index_row(name: str) -> Observations:
+    """The (VIS, IR) observations of the row of the cut-down COVIMS_0093 index for the
+    named label."""
+
+    row: Observations = next(pair for pair in CassiniVIMS.from_index(VIMS_INDEX)
+                             if pair[1].basename == name)
+    return row
+
+
+def cube_source(source: str) -> Observations:
+    """The (VIS, IR) observations of v1880282410_1 from its label ('lbl'), its cube
+    ('qub') or its index row ('index')."""
+
+    if source == 'index':
+        return vims_index_row('v1880282410_1.lbl')
+    pair: Observations = CassiniVIMS.from_file(CUBE.with_suffix('.' + source))
+    return pair
+
+
+def channel_values(obs: Any) -> dict[str, Any]:
+    """The values of one channel of v1880282410_1 that every source gives alike."""
+
+    names = ('detector', 'sampling', 'label_target', 'target', 'lightsource',
+             'observation_id', 'spice_frame_name', 'spice_frame_id')
+    values = {name: getattr(obs, name) for name in names}
+    values['type'] = type(obs).__name__
+    values['uv_shape'] = tuple(obs.fov.uv_shape.vals)
+    for key in ('START_TIME', 'STOP_TIME'):
+        values[key] = obs.dict[key]
+    return values
+
+
+@pytest.mark.parametrize('source', ['lbl', 'qub', 'index'])
+def test_archive_vims_values(source: str) -> None:
+    """The label, the cube and the index row of v1880282410_1 give the same values."""
+
+    (vis, ir) = cube_source(source)
+    assert {'VIS': channel_values(vis), 'IR': channel_values(ir)} == CUBE_VALUES
+
+
+@pytest.mark.parametrize('source', ['lbl', 'qub', 'index'])
+def test_archive_vims_times(source: str) -> None:
+    """The four lines start at START_TIME; the last ends 16 ms before STOP_TIME."""
+
+    (vis, ir) = cube_source(source)
+    tstart = julian.tdb_from_iso('2017-08-01T11:30:47.891')
+    tstop = julian.tdb_from_iso('2017-08-01T11:31:36.413')
+    assert ir.time[0] == approx_time(tstart)
+    assert ir.time[1] == pytest.approx(tstop, rel=0., abs=0.02)
+    assert vis.time == ir.time
+
+
+def test_archive_vims_label_and_cube_give_one_array() -> None:
+    """The label and the cube give the same arrays."""
+
+    (label_vis, label_ir) = CassiniVIMS.from_file(CUBE_LABEL)
+    (cube_vis, cube_ir) = CassiniVIMS.from_file(CUBE)
+    assert np.array_equal(label_vis.data, cube_vis.data)
+    assert np.array_equal(label_ir.data, cube_ir.data)
+
+
+def test_archive_vims_arrays() -> None:
+    """The VIS array has the first 96 bands, the IR array the other 256."""
+
+    (vis, ir) = CassiniVIMS.from_file(CUBE_LABEL)
+    assert vis.data.shape == (4, 10, 96)
+    assert ir.data.shape == (4, 10, 256)
+    assert vis.data[0, 0, 0] == 128
+    assert ir.data[0, 0, 0] == -2
+
+
+def test_archive_vims_label_paths() -> None:
+    """Given the label, the file subfields name the cube and the label."""
+
+    (_, ir) = CassiniVIMS.from_file(CUBE_LABEL)
+    assert ir.filepath == FCPath(CUBE)
+    assert ir.basename == 'v1880282410_1_edited.qub'
+    assert ir.image_url == FCPath(CUBE).absolute().as_posix()
+    assert ir.image_abspath == CUBE.resolve()
+    assert ir.label_url == FCPath(CUBE_LABEL).absolute().as_posix()
+    assert ir.label_abspath == CUBE_LABEL.resolve()
+
+
+def test_archive_vims_cube_alone() -> None:
+    """Given the cube, its attached label is `header_dict`, and no label is named."""
+
+    (_, ir) = CassiniVIMS.from_file(CUBE)
+    assert ir.header_dict['QUBE']['SWATH_WIDTH'] == 10
+    assert 'label_url' not in ir.subfields
+
+
+@pytest.mark.parametrize('source', ['file', 'index'])
+def test_archive_vims_segment(source: str) -> None:
+    """The label of a segment of an unpacked cube, read for astrometry, and its index row
+    give an IR observation from START_TIME, with the VIS channel off."""
+
+    if source == 'index':
+        (vis, ir) = vims_index_row('v1880282514_1_001.lbl')
+    else:
+        (vis, ir) = CassiniVIMS.from_file(SEGMENT_LABEL, astrometry=True)
+    assert vis is None
+    assert ir.time[0] == approx_time(julian.tdb_from_iso('2017-08-01T11:29:57.687'))
+
+
+def test_archive_vims_segment_label_corrections() -> None:
+    """The segment's label, which the strict parser reads only once corrected, gives
+    GAIN_MODE_ID = (LOW, N/A) and the PACKING_FLAG before its two-line comment."""
+
+    (_, ir) = CassiniVIMS.from_file(SEGMENT_LABEL, astrometry=True)
+    assert ir.dict['GAIN_MODE_ID'] == ['LOW', None]
+    assert ir.dict['PACKING_FLAG'] == 'OFF'
+
+
+def test_archive_vims_index_pairs_rows_by_cube() -> None:
+    """Each index row, in index order, gets the supplement row of its own cube, which
+    lists them in another order: the index's FILE_NAME and the supplement's
+    FILE_SPECIFICATION_NAME, which gives `basename`, name the same cube."""
+
+    rows = [ir for (_, ir) in CassiniVIMS.from_index(VIMS_INDEX)]
+    assert [obs.dict['FILE_NAME'] for obs in rows] == [
+        name.replace('.lbl', '.qub') for name in VIMS_INDEX_FILES]
+    assert [obs.basename for obs in rows] == VIMS_INDEX_FILES
+
+
+def test_archive_vims_index_occultation() -> None:
+    """The occultation row of the sky gives an IR Pixel of the ring plane, lit by the
+    star of its OBSERVATION_ID, VIMS_282RI_ALPCMACAL001_PRIME."""
+
+    (vis, ir) = vims_index_row('v1877829861_1.lbl')
+    assert vis is None
+    assert isinstance(ir, oops.observation.Pixel)
+    assert ir.target == 'SATURN_RING_PLANE'
+    assert ir.lightsource.name == 'alf CMa'
+
+
+def test_archive_vims_index_line() -> None:
+    """The line row gives a VIS Slit1D and an IR RasterSlit1D of 64 pixels."""
+
+    (vis, ir) = vims_index_row('v1878577784_1.lbl')
+    assert isinstance(vis, oops.observation.Slit1D)
+    assert isinstance(ir, oops.observation.RasterSlit1D)
+    assert tuple(ir.fov.uv_shape.vals) == (64, 1)
+
+
+def test_archive_vims_host_from_file() -> None:
+    """oops.Host.from_file reads the cube's label with the VIMS host."""
+
+    (_, ir) = oops.Host.from_file(CUBE_LABEL)
+    assert ir.basename == 'v1880282410_1_edited.qub'
+
+
+def test_archive_vims_host_from_index() -> None:
+    """oops.Host.from_index reads the cut-down index with the VIMS host."""
+
+    rows = oops.Host.from_index(VIMS_INDEX)
+    assert [ir.basename for (_, ir) in rows] == VIMS_INDEX_FILES
 
 ##########################################################################################

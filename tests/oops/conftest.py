@@ -6,6 +6,45 @@
 Every spicedb function the package calls is replaced by :class:`FakeSpiceDB`, and the few
 oops and cspyce calls that would read SPICE kernels directly are replaced by
 kernel-free equivalents. Everything else, including oops itself, runs for real.
+
+The files in ``test_files`` are copies of archive files, each named for its original with
+"_edited" added, and each label's pointers name the edited files:
+
+- W1882017443_1_edited.LBL and .IMG, cut down from COISS_2116/data/
+  1881962678_1882020437/W1882017443_1, a raw WAC SUM4 image whose index row gives both
+  clock counts short: the image keeps the first 32 of its 256 lines, with NL and N2 of
+  its VICAR label changed to 32, and the PDS3 label gives 32 for LINES and for the ROWS
+  of its LINE_PREFIX_TABLE, and 43 for FILE_RECORDS in place of 267.
+- W1882017443_1_CALIB_edited.LBL and .IMG, the calibrated product of the same image,
+  data/1881962678_1882020437/W1882017443_1_CALIB of the calibrated COISS_2116, cut down
+  the same way, with FILE_RECORDS 33 in place of 257.
+- N1294639426_1_edited.LBL and .IMG, cut down from COISS_1001/data/
+  1294561143_1295221348/N1294639426_1, one of the early cruise images, whose VICAR
+  header uses the older keywords, cut down the same way, with FILE_RECORDS 36 in place
+  of 260.
+- COISS_2116_index_edited.lbl and .tab, the metadata index of COISS_2116 cut to six of
+  its rows, 0, 26, 338, 953, 1009 and 1517: a ring observation, a short start count, the
+  row of W1882017443_1, a target of "SKY", a disabled shutter and a target of "UNK". No
+  ISS index has a supplement.
+- FUV2017_001_03_49_edited.LBL and .DAT, from COUVIS_0058/DATA/D2017_001/
+  FUV2017_001_03_49, a UVIS QUBE of 64 lines and one sample, and
+  HDAC2017_001_01_32_edited.LBL and .DAT, an HDAC time series from the same directory;
+  only their labels' pointers are changed.
+- COUVIS_0058_index_edited.lbl and .tab, the first six rows of that metadata index, and
+  COUVIS_0058_supplemental_index_edited.lbl and .tab, the six rows of its supplement for
+  the same products, rows 0, 2, 4, 5, 6 and 7, in the supplement's order, which is not
+  the index's.
+- v1880282410_1_edited.lbl and .qub, from COVIMS_0093/DATA/2017213T105815_2017213T115544/
+  v1880282410_1, a VIMS cube of 10 x 4 pixels with both channels on; only the label's
+  pointers are changed. v1880282514_1_001_edited.lbl is the label of a 4 x 4 cube from
+  the same directory, a segment of an unpacked cube, with its pointers changed and
+  without its cube.
+- COVIMS_0093_index_edited.lbl and .tab and COVIMS_0093_supplemental_index_edited.lbl
+  and .tab, rows 57, 423 and 1504 to 1509 of that metadata index and its supplement: an
+  occultation, a line, and six images, whose supplement rows are in another order than
+  the index rows.
+
+Each index label's ROWS and FILE_RECORDS are changed to match its rows.
 """
 
 import pathlib
@@ -24,6 +63,8 @@ from host_cassini.oops._cassini import _Cassini
 from host_cassini.oops.iss      import CassiniISS
 from host_cassini.oops.uvis     import CassiniUVIS
 from host_cassini.oops.vims     import CassiniVIMS
+
+TEST_FILES = pathlib.Path(__file__).parents[2] / 'test_files'
 
 # Nominal Cassini ISS camera geometry: 1024x1024 pixels; NAC 0.35 deg and WAC 3.5 deg
 # square fields of view.
