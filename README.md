@@ -48,8 +48,8 @@ target, and light source that OOPS needs to compute the geometry. It is a produc
   its PDS3 label, and a VIMS cube from the cube file or from its PDS3 label.
 - **Metadata from both labels**: when an ISS label is read together with its image file,
   the values in the label and in the VICAR header are merged under the PDS3 names, with
-  one fixed choice for each value on which they disagree. Every time that a label gives
-  is UTC text in one form, such as `2005-01-16T13:01:59.864Z`.
+  one fixed choice for each value on which they disagree. Every time is the text that
+  the label, the header, or the index table writes, such as `2005-016T13:01:59.864`.
 - **Every current label**: the known defects of the archive's labels are corrected
   before the labels are parsed.
 - **Whole volumes at once**: a metadata index, with its supplemental index for UVIS and

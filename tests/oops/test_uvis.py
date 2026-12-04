@@ -531,16 +531,17 @@ def test_astrometry_has_no_image_abspath(tmp_path: pathlib.Path) -> None:
 def test_raw_and_merged_metadata(tmp_path: pathlib.Path) -> None:
     path = write_qube(tmp_path, TARGET_DESC='N/A')
     obs = CassiniUVIS.from_file(path)
-    times = {'START_TIME': START_TIME + 'Z', 'STOP_TIME': STOP_TIME + 'Z'}
+    times = {'START_TIME': START_TIME, 'STOP_TIME': STOP_TIME}
     assert obs.label_dict == (Pds3Label(path, method='strict', sources=False).as_dict()
                               | times)
     assert 'TARGET_DESC' not in obs.dict
     assert obs.dict['PRODUCT_ID'] == 'FUV2005_001_00_00'
 
 
-def test_label_time_is_iso_text(tmp_path: pathlib.Path) -> None:
-    obs = CassiniUVIS.from_file(write_qube(tmp_path), astrometry=True)
-    assert obs.dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
+def test_label_time_is_its_text(tmp_path: pathlib.Path) -> None:
+    obs = CassiniUVIS.from_file(write_qube(tmp_path, START_TIME='2005-001T00:00:00Z'),
+                                astrometry=True)
+    assert obs.dict['START_TIME'] == '2005-001T00:00:00Z'
 
 
 def test_pointing_subfields(tmp_path: pathlib.Path) -> None:
@@ -711,12 +712,12 @@ def test_from_index_subfields(index_observations: list[Any]) -> None:
     assert not hasattr(obs, 'label_dict')
 
 
-def test_from_index_gives_iso_start_and_stop_times(tmp_path: pathlib.Path) -> None:
+def test_from_index_gives_the_tables_times(tmp_path: pathlib.Path) -> None:
     path = write_uvis_index(tmp_path, START_TIME=['2005-001T00:00:00.000'] * 4,
                             STOP_TIME=['2005-001T00:01:00.000'] * 4)
     obs = next(CassiniUVIS.from_index(path))
-    assert obs.dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
-    assert obs.dict['STOP_TIME'] == '2005-01-01T00:01:00.000Z'
+    assert obs.dict['START_TIME'] == '2005-001T00:00:00.000'
+    assert obs.dict['STOP_TIME'] == '2005-001T00:01:00.000'
 
 
 def test_from_index_needs_its_supplement(tmp_path: pathlib.Path) -> None:
@@ -834,8 +835,8 @@ QUBE_VALUES = {
     'spice_frame_id'  : -82840,
     'shape'           : (64, 1, 1024),
     'uv_shape'        : (1, 64),
-    'START_TIME'      : '2017-01-01T03:49:53.166Z',
-    'STOP_TIME'       : '2017-01-01T06:06:25.041Z',
+    'START_TIME'      : '2017-001T03:49:53.166',
+    'STOP_TIME'       : '2017-001T06:06:25.041',
 }
 
 # HDAC2017_001_01_32, a time series of 480 samples
@@ -854,8 +855,8 @@ HDAC_VALUES = {
     'spice_frame_id'  : -82845,
     'shape'           : (480,),
     'uv_shape'        : (1, 1),
-    'START_TIME'      : '2017-01-01T01:32:02.094Z',
-    'STOP_TIME'       : '2017-01-01T01:32:06.094Z',
+    'START_TIME'      : '2017-001T01:32:02.094',
+    'STOP_TIME'       : '2017-001T01:32:06.094',
 }
 
 
@@ -968,9 +969,9 @@ def test_archive_uvis_observation_id(source: str, expected: Any) -> None:
 
 
 def test_archive_uvis_creation_date() -> None:
-    """The label's PRODUCT_CREATION_TIME of 2017-355, a date alone, is the date."""
+    """The label's PRODUCT_CREATION_TIME, a date alone, is its text."""
 
-    assert CassiniUVIS.from_file(QUBE_LABEL).dict['PRODUCT_CREATION_TIME'] == '2017-12-21'
+    assert CassiniUVIS.from_file(QUBE_LABEL).dict['PRODUCT_CREATION_TIME'] == '2017-355'
 
 
 def test_archive_uvis_index_pairs_rows_by_product() -> None:

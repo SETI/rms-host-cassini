@@ -153,20 +153,16 @@ The dictionaries
 Times
 =====
 
-Every time that a label or a header gives is UTC text in one form, in ``dict``,
-``label_dict``, and ``header_dict`` alike, inside each object and list too: the
-calendar date and the time of day to the millisecond, with a final ``Z``, such as
-``2005-01-16T13:01:59.864Z`` for ``2005-016T13:01:59.864``. A time given to the second
-gains ``.000``, and one given to more decimals is rounded to the nearest millisecond. A
-time in a leap second is written as 23:59:60. A date given without a time of day is the
-date alone, ``YYYY-MM-DD``, such as ``2011-09-19`` for ``2011-262``.
+Every date and time is the text that the label or the header writes, character for
+character, in ``dict``, ``label_dict``, and ``header_dict`` alike, inside each object
+and list too, such as ``2005-016T13:01:59.864`` in a label, ``2005-016T13:01:59.864Z``
+in a VICAR header, or the date ``2011-262``. The keys that the label parser adds beside
+each time stay as it gives them: ``_fmt``, the parser's own formatting of the time, and
+``_day`` and ``_sec``, the number of days since 2000 January 1 and the seconds into that
+day.
 
-The VICAR header of an ISS image writes its times as text, and the host converts each
-one that is a valid date and time. A header value that is not, such as
-``0000-000T00:00:00.000Z`` with its day number 000, stays as the header writes it. The
-keys that the label parser adds beside each time stay as it gives them: ``_fmt``, the
-time as the label writes it, and ``_day`` and ``_sec``, the number of days since 2000
-January 1 and the seconds into that day.
+The times of an observation come from this text at its full precision, however many
+decimals of the second it has.
 
 Subfields
 =========

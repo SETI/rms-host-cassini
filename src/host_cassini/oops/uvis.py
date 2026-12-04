@@ -13,9 +13,8 @@ from pdsparser import Pds3Label
 
 import oops
 from oops.host import HostFormatError, HostIndexError
-from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors, _iso_row_times,
-                       _iso_times, _metadata_subfields, _pds3_options_with_defaults,
-                       _without_nulls)
+from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors, _label_dict,
+                       _metadata_subfields, _pds3_options_with_defaults, _without_nulls)
 
 __all__ = ['CassiniUVIS']
 
@@ -238,19 +237,15 @@ class CassiniUVIS(oops.Host):
             `filepath`, `basename` and `image_url`, which name the data file;
             `label_url` and `label_abspath`, which name the label; and `image_abspath`
             and `data`, unless `astrometry` is True. `label_dict` is the parsed label, as
-            its parser gives it except for the form of its times, and `dict` is the same
-            without the values that PDS3 writes for no value ("UNK", "UNKNOWN", "N/A",
-            "NULL", "NOT APPLICABLE", "---" or the empty string), each of which is left
-            out, or None in a list.
+            its parser gives it, and `dict` is the same without the values that PDS3
+            writes for no value ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---"
+            or the empty string), each of which is left out, or None in a list.
 
-            Every time in `label_dict` and `dict` is text in one form: the ISO 8601
-            calendar date and time of day in UTC, always to three decimals of the
-            second, with a final "Z", such as "2005-01-16T13:01:59.864Z" for
-            2005-016T13:01:59.864, or "2005-01-17T09:46:41.000Z" for
-            2005-01-17T09:46:41. A time given to more decimals is rounded to the nearest
-            millisecond. A date without a time of day, as a PRODUCT_CREATION_TIME can be,
-            is the date alone, such as "2017-12-21". The keys that the label parser adds,
-            such as "START_TIME_fmt", are as it gives them.
+            Every date and time in `label_dict` and `dict` is the text that the label
+            writes, character for character, such as "2017-001T03:49:53.166" or
+            "2017-12-21". The keys that the label parser adds, such as "START_TIME_fmt",
+            are as it gives them. The observation's times come from the label's text at
+            its full precision.
 
         Raises:
             FileNotFoundError: If the label, or the data file of a label read without
@@ -291,11 +286,13 @@ class CassiniUVIS(oops.Host):
 
         given = fileinfo.filepath if isinstance(fileinfo, Pds3Label) else fileinfo
         with _file_errors(given):
+            # Read with the source text of each value, which gives each time's text
             fileinfo = CassiniUVIS._read_fileinfo(fileinfo, formats='P',
                                                   astrometry=astrometry,
-                                                  pds3_options=pds3_options)
+                                                  pds3_options={**pds3_options,
+                                                                'sources': True})
             label_path = FCPath(fileinfo.filepath)
-            label = _iso_times(fileinfo.as_dict())
+            label = _label_dict(fileinfo, pds3_options)
             key = next((key for key in _PRODUCT_OBJECTS if key in label), 'SPECTRUM')
             image_path = label_path.with_name(label['^' + key])
             subfields = _metadata_subfields(_without_nulls(label))
@@ -408,10 +405,7 @@ class CassiniUVIS(oops.Host):
             `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME joined by "/",
             relative to the root of the volumes, and `basename` is the file name. `dict`
             is the merged row as the tables give it, with the "_mask" entry of each
-            column, except that START_TIME and STOP_TIME are in the form of the times of
-            :meth:`from_file`, such as "2005-01-01T00:31:00.478Z" for
-            "2005-001T00:31:00.478", unless the value is masked, as a declared null is,
-            or is not a valid time.
+            column.
 
         Raises:
             FileNotFoundError: If the label of `filepath` or of the supplement does not
@@ -464,7 +458,6 @@ class CassiniUVIS(oops.Host):
         # Build each row's observations when the iteration reaches it
         def observations():
             for row_dict in rows:
-                row_dict = _iso_row_times(row_dict)
                 image_path = (str(row_dict['VOLUME_ID']) + '/'
                               + str(row_dict['FILE_SPECIFICATION_NAME']))
                 yield CassiniUVIS._make_observations(

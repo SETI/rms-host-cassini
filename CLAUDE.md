@@ -66,9 +66,16 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   single observation in one first. What the instruments share lives in `oops/_cassini.py`:
   `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers `_cassini_obs_id_code()`
   and `_fix_cassini_ring_target()`, `_file_errors()`, the null handling of
-  `_without_nulls()`, the clock conversions, and the time text of `_iso_times()` and
-  `_iso_row_times()`. Keep them out of `oops/__init__.py`, which the instrument modules
-  can't import from without a circular import.
+  `_without_nulls()`, the clock conversions, and `_label_dict()`, which gives a label's
+  dates and times as the text that the label writes. Keep them out of
+  `oops/__init__.py`, which the instrument modules can't import from without a circular
+  import.
+- Times are given as the text that the label, the VICAR header or the index table
+  writes, never as a `datetime`. A product label is read with `sources=True` for that
+  text, and `_label_dict()` drops the `_source` entries unless the caller asked for them.
+  The one change to an index row is the padding of the short ISS clock counts. The
+  observation itself is built from the full-precision time that julian parses from that
+  text.
 - The `spice_to_frame` subfield is the rotation from the SPICE frame to the observation
   frame, which `Observation.get_spice_cmatrix()` and `set_spice_cmatrix()` apply. It is
   `_CMATRIX_ROTATION` in `iss.py` for ISS, whose camera frames are Cmatrix frames that

@@ -184,16 +184,12 @@ subfields:
 ``dict``
     The merged row exactly as the tables give it, null values included, with the
     ``_mask`` entry that the table reader gives beside each column, which is True where
-    the value is a declared null or could not be read. There are two exceptions:
-
-    - ``START_TIME`` and ``STOP_TIME`` are UTC text in the form of the labels' times,
-      such as ``2004-02-06T02:07:06.418Z`` for ``2004-037T02:07:06.418``, unless the
-      value is masked or is not a valid time. Every other time, such as the
-      ``IMAGE_TIME`` of an ISS row, is as the table writes it.
-    - The ISS tables write a clock count without its trailing zeros, such as
-      ``1473199010.12``, where the label writes ``1473199010.120``. A clock count of an
-      ISS row with fewer than three digits after the point is padded on the right with
-      zeros, and one without a point is followed by ``.000``.
+    the value is a declared null or could not be read. Every time is the text that the
+    table writes, such as ``2004-037T02:07:06.418``. There is one exception: the ISS
+    tables write a clock count without its trailing zeros, such as ``1473199010.12``,
+    where the label writes ``1473199010.120``. A clock count of an ISS row with fewer
+    than three digits after the point is padded on the right with zeros, and one
+    without a point is followed by ``.000``.
 
 ``filepath`` and ``basename``
     The row's ``VOLUME_ID`` and ``FILE_SPECIFICATION_NAME`` joined by a slash, as the

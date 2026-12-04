@@ -73,7 +73,7 @@ WAC_HALF_FOV_DEG = 1.75
 PIXELS = 1024
 
 
-_ISO_TIME = re.compile(r'\d{4}-\d{2}-\d{2}T[\d:.]+')
+_ISO_TIME = re.compile(r'\d{4}-(?:\d{3}|\d{2}-\d{2})T[\d:.]+Z?')
 
 
 def pds3_value(value: Any) -> str:

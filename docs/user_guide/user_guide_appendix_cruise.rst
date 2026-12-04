@@ -49,9 +49,9 @@ labels of the same images give them:
 
 The host also gives each of them the ``INSTRUMENT_HOST_NAME`` ``CASSINI ORBITER``, and
 spells ``GAIN_MODE_ID`` in full, such as ``12 ELECTRONS PER DN`` for ``12 e/DN``. The
-headers write their times without a final ``Z``, and the host converts them as it does
-every other time (see :doc:`user_guide_metadata`). A ``COMPRESSION_RATIO`` of -999 in
-these headers counts as missing.
+headers write their times without a final ``Z``, and the host gives them as written,
+as it does every other time (see :doc:`user_guide_metadata`). A ``COMPRESSION_RATIO`` of
+-999 in these headers counts as missing.
 
 Where the header and the label of one of these images disagree, the rules of
 :doc:`user_guide_metadata` apply as for every image. The header gives the

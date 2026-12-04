@@ -34,8 +34,8 @@ NAC_NAME = 'IMAGING SCIENCE SUBSYSTEM NARROW ANGLE'
 WAC_NAME = 'IMAGING SCIENCE SUBSYSTEM WIDE ANGLE'
 INDEX_PATH = 'COISS_2009/data/1484506648_1484573295/N1484506648_1.IMG'
 
-# The times of label_dict() as the metadata dictionaries give them
-ISO_TIMES = {'START_TIME': START_TIME + 'Z', 'IMAGE_TIME': IMAGE_TIME + 'Z'}
+# The times of label_dict() as a label writes them, which label_dict gives as text
+LABEL_TIMES = {'START_TIME': START_TIME, 'IMAGE_TIME': IMAGE_TIME}
 
 
 def label_dict(**changes: Any) -> dict[str, Any]:
@@ -737,9 +737,9 @@ def test_from_file_pds3_gives_both_raw_sources(tmp_path: pathlib.Path) -> None:
     path = write_pds3_image(tmp_path)
     obs = CassiniISS.from_file(path)
     assert obs.label_dict == (Pds3Label(path, method='strict', sources=False).as_dict()
-                              | ISO_TIMES)
-    assert obs.header_dict == (vicar.VicarLabel(tmp_path / 'N0000000001_1.IMG').as_dict(
-        unique=False) | ISO_TIMES)
+                              | LABEL_TIMES)
+    assert obs.header_dict == vicar.VicarLabel(tmp_path / 'N0000000001_1.IMG').as_dict(
+        unique=False)
 
 
 @uses_iss_file
@@ -962,7 +962,7 @@ def test_from_file_passes_a_spice_error(tmp_path: pathlib.Path,
 def test_from_file_vicar_gives_its_header(tmp_path: pathlib.Path) -> None:
     path = write_vicar_image(tmp_path)
     obs = CassiniISS.from_file(path)
-    assert obs.header_dict == vicar.VicarLabel(path).as_dict(unique=False) | ISO_TIMES
+    assert obs.header_dict == vicar.VicarLabel(path).as_dict(unique=False)
 
 
 @uses_iss_file
@@ -1030,25 +1030,19 @@ def test_from_file_resolves_differences(tmp_path: pathlib.Path, item: str, label
 
 
 @uses_iss_file
-def test_from_file_label_time_is_iso_text(tmp_path: pathlib.Path) -> None:
-    obs = CassiniISS.from_file(write_pds3_image(tmp_path), astrometry=True)
-    assert obs.label_dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
-    assert obs.dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
-
-
-@uses_iss_file
-def test_from_file_label_time_to_the_second(tmp_path: pathlib.Path) -> None:
-    path = write_pds3_image(tmp_path, PRODUCT_CREATION_TIME='2005-01-17T09:46:41')
+def test_from_file_label_time_is_its_text(tmp_path: pathlib.Path) -> None:
+    path = write_pds3_image(tmp_path, PRODUCT_CREATION_TIME='2005-017T09:46:41Z')
     obs = CassiniISS.from_file(path, astrometry=True)
-    assert obs.dict['PRODUCT_CREATION_TIME'] == '2005-01-17T09:46:41.000Z'
+    assert obs.label_dict['PRODUCT_CREATION_TIME'] == '2005-017T09:46:41Z'
+    assert obs.dict['PRODUCT_CREATION_TIME'] == '2005-017T09:46:41Z'
 
 
 @uses_iss_file
-def test_from_file_header_time_is_iso_text(tmp_path: pathlib.Path) -> None:
+def test_from_file_header_time_is_its_text(tmp_path: pathlib.Path) -> None:
     path = write_vicar_image(tmp_path, START_TIME='2005-016T13:01:59.864Z')
     obs = CassiniISS.from_file(path, astrometry=True)
-    assert obs.header_dict['START_TIME'] == '2005-01-16T13:01:59.864Z'
-    assert obs.dict['START_TIME'] == '2005-01-16T13:01:59.864Z'
+    assert obs.header_dict['START_TIME'] == '2005-016T13:01:59.864Z'
+    assert obs.dict['START_TIME'] == '2005-016T13:01:59.864Z'
 
 
 @uses_iss_file
@@ -1335,12 +1329,12 @@ def test_from_index_pads_short_clock_counts(
         '1484506648.122', '1484506649.500']
 
 
-def test_from_index_gives_iso_start_and_stop_times(tmp_path: pathlib.Path) -> None:
+def test_from_index_gives_the_tables_times(tmp_path: pathlib.Path) -> None:
     path = write_index(tmp_path, START_TIME=['2005-015T18:30:00.000'] * 2,
                        STOP_TIME=['2005-015T18:30:01.000'] * 2)
     obs = next(CassiniISS.from_index(path))
-    assert obs.dict['START_TIME'] == '2005-01-15T18:30:00.000Z'
-    assert obs.dict['STOP_TIME'] == '2005-01-15T18:30:01.000Z'
+    assert obs.dict['START_TIME'] == '2005-015T18:30:00.000'
+    assert obs.dict['STOP_TIME'] == '2005-015T18:30:01.000'
 
 
 def test_from_index_keeps_the_early_cruise_counts(tmp_path: pathlib.Path) -> None:
@@ -1491,8 +1485,8 @@ WAC_VALUES = {
     'spice_frame_id'              : -82361,
     'calibrations'                : [],
     'uv_shape'                    : (256, 256),
-    'START_TIME'                  : '2017-08-21T13:26:53.590Z',
-    'STOP_TIME'                   : '2017-08-21T13:27:49.590Z',
+    'START_TIME'                  : '2017-233T13:26:53.590',
+    'STOP_TIME'                   : '2017-233T13:27:49.590',
     'MISSION_PHASE_NAME'          : 'EXTENDED-EXTENDED MISSION',
 }
 
@@ -1518,8 +1512,8 @@ EARLY_VALUES = {
     'spice_frame_id'              : -82360,
     'calibrations'                : [],
     'uv_shape'                    : (256, 256),
-    'START_TIME'                  : '1999-01-10T05:59:04.167Z',
-    'STOP_TIME'                   : '1999-01-10T05:59:04.167Z',
+    'START_TIME'                  : '1999-010T05:59:04.167',
+    'STOP_TIME'                   : '1999-010T05:59:04.167',
     'MISSION_PHASE_NAME'          : 'CHECK OUT',
 }
 
@@ -1559,9 +1553,14 @@ def archive_values(obs: oops.observation.Snapshot) -> dict[str, Any]:
 
 @pytest.mark.parametrize('source', WAC_SOURCES)
 def test_archive_wac_values(source: str) -> None:
-    """Every source of W1882017443_1 gives the values of its label."""
+    """Every source of W1882017443_1 gives the values of its label, each time as the
+    source writes it: the VICAR header ends each time with "Z"."""
 
-    assert archive_values(wac_source(source)) == WAC_VALUES
+    expected = WAC_VALUES
+    if source.endswith('.IMG'):
+        expected = expected | {key: f'{WAC_VALUES[key]}Z'
+                               for key in ('START_TIME', 'STOP_TIME')}
+    assert archive_values(wac_source(source)) == expected
 
 
 @pytest.mark.parametrize('source', WAC_SOURCES)
@@ -1623,8 +1622,8 @@ def test_archive_wac_calibrated_label_creation_time() -> None:
     raw product's."""
 
     obs = CassiniISS.from_file(CALIB_LABEL)
-    assert obs.dict['PRODUCT_CREATION_TIME'] == '2019-06-11T18:41:17.000Z'
-    assert obs.header_dict['PRODUCT_CREATION_TIME'] == '2017-08-22T11:25:56.000Z'
+    assert obs.dict['PRODUCT_CREATION_TIME'] == '2019-06-11T18:41:17'
+    assert obs.header_dict['PRODUCT_CREATION_TIME'] == '2017-234T11:25:56.000'
 
 
 def test_archive_wac_fill_temperature() -> None:

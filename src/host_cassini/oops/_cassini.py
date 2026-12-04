@@ -615,7 +615,10 @@ def _pds3_options_with_defaults(options):
     every label of the current archive, with the corrections of each host's
     ``_correct_label_text``; the "fast" method silently splits a quoted METHOD_DESC that
     holds "=" over two lines in thousands of ISS labels. Specifying sources=False
-    prevents the Host module from overriding with sources=True.
+    prevents the Host module from overriding with sources=True. Each host still reads a
+    product label with sources True, for the text of its times (see :func:`_label_dict`),
+    and leaves the "_source" entries out of its dictionaries unless these options give
+    sources True.
 
     Each host calls this when it is called, before it reads a file, so that an invalid
     option raises OopsValueError, as the oops host contract requires, and never the
@@ -846,179 +849,128 @@ def _without_nulls(dict_, fill_keys=frozenset()):
 # Times
 ##########################################################################################
 
-# A date and time as text, as the VICAR headers and the index tables write it: the date
-# as the year and day of the year or as the year, month and day, the time of day to the
-# second or to a fraction of it, and an optional final "Z", such as
-# "2004-037T02:07:06.418Z" or "2005-01-17T09:46:41"
-_TEXT_TIME = re.compile(r'(\d{4})-(?:(\d{3})|(\d{2})-(\d{2}))'
-                        r'T(\d{2}):(\d{2}):(\d{2})(?:\.(\d*))?Z?')
-
-# The columns of an index row that are given in the standard form of a time. This is the
-# second exception to the rule that a row is given as the table writes it; the first is
-# the padding of the short clock counts of ISS (_INDEX_CLOCK_COUNTS in iss.py).
-_INDEX_TIMES = ('START_TIME', 'STOP_TIME')
-
-_MS_PER_DAY = 86400 * 1000
+# The parts of the source text of a PDS3 sequence or set: a quoted string, a delimiter,
+# or the text between them
+_SOURCE_TOKEN = re.compile(r'"[^"]*"|\'[^\']*\'|[(){},]|[^"\'(){},]+')
 
 
-def _iso_times(value, *, text=False):
-    """A value of a label, a header or an index row with every time in it given as text
-    in one standard form.
-
-    A date and time becomes the ISO 8601 calendar date and time of day in UTC, always
-    to three decimals of the second, with a final "Z", such as
-    "2005-01-16T13:01:59.864Z". A time given to the second gains ".000", and one given
-    to more than three decimals is rounded to the nearest millisecond, half a
-    millisecond up. A time of day in the leap second at the end of a day is written as
-    23:59:60. A date without a time of day becomes "YYYY-MM-DD", and a time of day
-    without a date "hh:mm:ss.sssZ". A time with a time zone is converted to UTC.
+def _label_dict(label, options):
+    """The content of a parsed PDS3 label, every date and time as the label writes it.
 
     Parameters:
-        value (Any): The value: a :class:`datetime.datetime`, :class:`datetime.date` or
-            :class:`datetime.time`, as the PDS3 label parser gives a time; a dictionary,
-            list, tuple or set, each value inside which is converted in the same way; or
-            any other value, which is unchanged.
-        text (bool, optional): True to convert text that is a valid date and time too,
-            with the date as the year and day of the year or as the year, month and
-            day, the seconds with or without decimals, and with or without a final "Z",
-            as the VICAR headers and the index tables write a time. Text that is not a
-            valid date and time, such as "0000-000T00:00:00.000Z" with its day number
-            000, is unchanged.
+        label (Pds3Label): The parsed label. If it was parsed without the source text of
+            its values, its content is parsed again, with sources True and the method
+            and first_suffix of `options`, for that text.
+        options (dict[str, Any]): The PDS3 options of the call, as
+            :func:`_pds3_options_with_defaults` gives them.
 
     Returns:
-        Any: The value with its times converted, in a copy if `value` is a container.
+        dict[str, Any]: The label as a dictionary, as the parser gives it, except that
+        every value that the parser gives as a :class:`datetime.date`,
+        :class:`datetime.time` or :class:`datetime.datetime`, at any depth and in a list
+        or a set too, is the text that the label writes for it, character for
+        character, such as "2005-016T13:01:59.864Z". The "_source" entries are left out
+        unless `options` gives sources True.
     """
 
-    if isinstance(value, dict):
-        return {key: _iso_times(item, text=text) for (key, item) in value.items()}
-    if isinstance(value, (list, tuple, set)):
-        return type(value)(_iso_times(item, text=text) for item in value)
-    if isinstance(value, datetime.datetime):
-        day = julian.day_from_ymd(value.year, value.month, value.day)
-        return _iso_from_day_ms(day, _ms_of_day(value))
-    if isinstance(value, datetime.date):
-        return value.isoformat()
-    if isinstance(value, datetime.time):
-        return _clock_text(_ms_of_day(value) % _MS_PER_DAY) + 'Z'
-    if text and isinstance(value, str):
-        return _iso_from_text(value)
+    sourced = label.dict
+    if not any(key.endswith('_source') for key in sourced):
+        sourced = Pds3Label(label.content, method=options['method'], sources=True,
+                            first_suffix=options.get('first_suffix', True)).dict
+    return _with_source_times(label.as_dict(), sourced, keep=options['sources'])
+
+
+def _with_source_times(dict_, sourced, *, keep):
+    """A dictionary of a PDS3 label with its dates and times as the label writes them.
+
+    Parameters:
+        dict_ (dict[str, Any]): The dictionary, or that of one object or group of it. It
+            is not modified.
+        sourced (dict[str, Any]): The same part of the label, parsed with sources True.
+        keep (bool): True to keep the "_source" entries of `dict_`.
+
+    Returns:
+        dict[str, Any]: A copy of `dict_` in which each value that holds a date or a time
+        has it as the text of the "_source" entry of its key, and of the key without
+        "_list" for the list beside a set.
+    """
+
+    result = {}
+    for (key, value) in dict_.items():
+        if key.endswith('_source') and not keep:
+            continue
+        if isinstance(value, dict):
+            value = _with_source_times(value, sourced[key], keep=keep)
+        elif _has_time(value):
+            name = key[:-5] if key.endswith('_list') and isinstance(value, list) else key
+            text = sourced[name + '_source']
+            if isinstance(value, (list, set)):
+                text = _source_items(text)
+            if isinstance(value, set):
+                value = set(_source_value(dict_[key + '_list'], text))
+            else:
+                value = _source_value(value, text)
+        result[key] = value
+    return result
+
+
+def _has_time(value):
+    """True if a value of a parsed PDS3 label is a date or a time, or holds one.
+
+    Parameters:
+        value (Any): The value.
+
+    Returns:
+        bool: True for a :class:`datetime.date`, :class:`datetime.time` or
+        :class:`datetime.datetime`, or a list or set that holds one at any depth.
+    """
+
+    if isinstance(value, (list, set)):
+        return any(_has_time(item) for item in value)
+    return isinstance(value, (datetime.date, datetime.time))
+
+
+def _source_items(text):
+    """The source text of each element of a PDS3 sequence or set.
+
+    Parameters:
+        text (str): The source text of the sequence or set, as the parser gives it, such
+            as "(2005-001T00:00:00, 2005-002T00:00:00)".
+
+    Returns:
+        list: The text of each element, without surrounding blanks; a list of them for
+        each inner sequence of a 2-D sequence.
+    """
+
+    stack = [[]]
+    for token in _SOURCE_TOKEN.findall(text):
+        if token in {'(', '{'}:
+            stack.append([])
+        elif token in {')', '}'}:
+            items = stack.pop()
+            stack[-1].append(items)
+        elif token != ',' and token.strip():
+            stack[-1].append(token.strip())
+    return stack[0][0]
+
+
+def _source_value(value, source):
+    """A value of a parsed PDS3 label with each date and time in it as its source text.
+
+    Parameters:
+        value (Any): The value, or a list of values, at any depth.
+        source (str | list): The source text of the value, or that of each element of
+            the list, as :func:`_source_items` gives them.
+
+    Returns:
+        Any: The value with each date and time replaced by its source text.
+    """
+
+    if isinstance(value, list):
+        return [_source_value(item, text) for (item, text) in zip(value, source,
+                                                                  strict=True)]
+    if isinstance(value, (datetime.date, datetime.time)):
+        return source
     return value
-
-
-def _ms_of_day(value):
-    """The milliseconds in UTC since the start of the day of a parsed time.
-
-    Parameters:
-        value (datetime.datetime | datetime.time): The time, with or without a time zone.
-
-    Returns:
-        int: The milliseconds since the start of its day, the microseconds rounded to
-        the nearest millisecond, half a millisecond up, less the offset of its time
-        zone; it can be negative or pass the end of the day.
-    """
-
-    ms = (((value.hour * 60 + value.minute) * 60 + value.second) * 1000
-          + (value.microsecond + 500) // 1000)
-    offset = value.utcoffset()
-    if offset is not None:
-        ms -= offset // datetime.timedelta(milliseconds=1)
-    return ms
-
-
-def _iso_from_text(text):
-    """A date and time written as text, in the standard form of :func:`_iso_times`.
-
-    Parameters:
-        text (str): The text.
-
-    Returns:
-        str: The standard form if `text` is a valid date and time as :func:`_iso_times`
-        describes for `text` True; otherwise `text` unchanged.
-    """
-
-    match = _TEXT_TIME.fullmatch(text)
-    if not match:
-        return text
-
-    (year, yday, month, mday, hour, minute, second, decimals) = match.groups()
-    try:
-        if yday is None:
-            day = julian.day_from_ymd(int(year), int(month), int(mday), validate=True)
-        else:
-            day = julian.day_from_yd(int(year), int(yday), validate=True)
-    except ValueError:
-        return text
-
-    (hour, minute, second) = (int(hour), int(minute), int(second))
-    leap = hour == 23 and minute == 59 and julian.seconds_on_day(day) > 86400
-    if hour > 23 or minute > 59 or second > 59 + leap:
-        return text
-
-    # The label's own digits, rounded at the fourth decimal
-    decimals = decimals or ''
-    ms = int(decimals[:3].ljust(3, '0')) + (decimals[3:4] >= '5')
-    return _iso_from_day_ms(day, ((hour * 60 + minute) * 60 + second) * 1000 + ms)
-
-
-def _iso_from_day_ms(day, ms):
-    """The standard form of :func:`_iso_times` of a day and a time on it.
-
-    Parameters:
-        day (int): The day number of julian.
-        ms (int): The milliseconds since the start of the day in UTC, which can be
-            negative or pass the end of the day by less than a day.
-
-    Returns:
-        str: The date and time, such as "2005-01-16T13:01:59.864Z".
-    """
-
-    if ms < 0:
-        day -= 1
-        ms += julian.seconds_on_day(day) * 1000
-    elif ms >= julian.seconds_on_day(day) * 1000:
-        ms -= julian.seconds_on_day(day) * 1000
-        day += 1
-    (year, month, mday) = julian.ymd_from_day(day)
-    return f'{year:04d}-{month:02d}-{mday:02d}T{_clock_text(ms)}Z'
-
-
-def _clock_text(ms):
-    """The time of day of a number of milliseconds since the start of the day.
-
-    Parameters:
-        ms (int): The milliseconds, fewer than in the day; those after 86,400 seconds
-            fall in a leap second.
-
-    Returns:
-        str: The time of day, as "hh:mm:ss.sss"; 23:59:60 in a leap second.
-    """
-
-    (sec, ms) = divmod(ms, 1000)
-    hour = min(sec // 3600, 23)
-    minute = min((sec - 3600 * hour) // 60, 59)
-    second = sec - 3600 * hour - 60 * minute
-    return f'{hour:02d}:{minute:02d}:{second:02d}.{ms:03d}'
-
-
-def _iso_row_times(row_dict):
-    """An index row with its start and stop times in the standard form of the labels.
-
-    Parameters:
-        row_dict (dict[str, Any]): The row, as the index reader gives it. It is not
-            modified.
-
-    Returns:
-        dict[str, Any]: A copy of the row in which START_TIME and STOP_TIME are in the
-        standard form of :func:`_iso_times`, each where it is a valid date and time and
-        its "_mask" entry is not True. A masked value, such as a declared null, a value
-        that is not a valid date and time, every "_mask" entry and every other column
-        are as the table gives them.
-    """
-
-    row_dict = dict(row_dict)
-    for key in _INDEX_TIMES:
-        if key in row_dict and not row_dict.get(key + '_mask', False):
-            row_dict[key] = _iso_times(row_dict[key], text=True)
-    return row_dict
 
 ##########################################################################################

@@ -13,9 +13,8 @@ from vicar     import VicarImage, VicarLabel
 
 import oops
 from ._cassini import (_Cassini, _POINTING_SUBFIELDS, _file_errors,
-                       _fix_cassini_ring_target, _iso_row_times, _iso_times,
-                       _pds3_options_with_defaults, _sclk_from_tdb,
-                       _tdb_from_sclk, _without_nulls)
+                       _fix_cassini_ring_target, _label_dict, _pds3_options_with_defaults,
+                       _sclk_from_tdb, _tdb_from_sclk, _without_nulls)
 
 __all__ = ['CassiniISS']
 
@@ -381,15 +380,11 @@ class CassiniISS(oops.Host):
         replace; the label for every other item. A value missing from the fixed source is
         taken from the other. An item missing from every source read is left out.
 
-        Every time that the label or the header gives is text in one form, in `dict`,
-        `label_dict` and `header_dict` alike: the ISO 8601 calendar date and time of day
-        in UTC, always to three decimals of the second, with a final "Z", such as
-        "2005-01-16T13:01:59.864Z" for 2005-016T13:01:59.864, or
-        "2005-01-17T09:46:41.000Z" for 2005-01-17T09:46:41. A time given to more
-        decimals is rounded to the nearest millisecond. A header value that is not a
-        valid time, such as "0000-000T00:00:00.000Z" with its day number 000, stays as
-        written. The keys that the label parser adds, such as "START_TIME_fmt", are as
-        it gives them.
+        Every date and time in `dict`, `label_dict` and `header_dict` is the text that the
+        label or the header writes, character for character, such as
+        "2017-233T13:26:53.590" in a label or "2017-233T13:26:53.590Z" in a header. The
+        keys that the label parser adds, such as "START_TIME_fmt", are as it gives them.
+        The observation's times come from that text at its full precision.
 
         The header's values are first written in the label's forms and types: IMAGE_NUMBER
         is text, IMAGE_OBSERVATION_TYPE is a set, a single OPTICS_TEMPERATURE is the pair
@@ -492,11 +487,10 @@ class CassiniISS(oops.Host):
               It holds every item of each source read whose value is not missing, the
               keys that the label parser adds included, such as "START_TIME_fmt"; in a
               list, a missing element is None.
-            * `label_dict`: the parsed PDS3 label, as its parser gives it except for the
-              form of its times, when the label was read.
-            * `header_dict`: the VICAR header, as its parser gives it except for the form
-              of its times, the first value of a keyword that repeats, when the image
-              file was read.
+            * `label_dict`: the parsed PDS3 label, as its parser gives it, when the label
+              was read.
+            * `header_dict`: the VICAR header, as its parser gives it, the first value of
+              a keyword that repeats, when the image file was read.
 
         Raises:
             FileNotFoundError: If the file, or the image file that a label read without
@@ -544,13 +538,8 @@ class CassiniISS(oops.Host):
         with _file_errors(given):
             (label, header, data, image_path) = CassiniISS._read_files(
                 fileinfo, astrometry=astrometry, pds3_options=pds3_options)
-            # Every time becomes text in one form. The header writes its times as text,
-            # most of them with a final "Z", the early cruise headers without; its one
-            # day number 000, which no calendar has, in N1444745852_1 of COISS_1008, stays
-            # as written, as in its corrected label
-            label_dict = None if label is None else _iso_times(label.as_dict())
-            header_dict = (None if header is None
-                           else _iso_times(header.as_dict(unique=False), text=True))
+            label_dict = None if label is None else _label_dict(label, pds3_options)
+            header_dict = None if header is None else header.as_dict(unique=False)
             dict_ = CassiniISS._merged_dict(label_dict, header_dict)
             CassiniISS._early_cruise_counts(dict_)
             label_path = None if label is None else FCPath(label.filepath)
@@ -660,13 +649,10 @@ class CassiniISS(oops.Host):
             file subfields: `filepath` is the row's VOLUME_ID and
             FILE_SPECIFICATION_NAME joined by "/", relative to the root of the volumes,
             and `basename` is the file name. `dict` is the row as the table gives it,
-            with the "_mask" entry of each column, with two exceptions. A clock count
-            with fewer than three digits after the point is padded on the right with
-            zeros, as the labels give it, such as "1473199010.120" for "1473199010.12",
-            and one with no point is followed by ".000". START_TIME and STOP_TIME are in
-            the form of the times of :meth:`from_file`, such as
-            "2004-02-06T02:07:06.418Z" for "2004-037T02:07:06.418", unless the value is
-            masked, as a declared null is, or is not a valid time.
+            with the "_mask" entry of each column, except that a clock count with fewer
+            than three digits after the point is padded on the right with zeros, as the
+            labels give it, such as "1473199010.120" for "1473199010.12", and one with
+            no point is followed by ".000".
 
         Raises:
             FileNotFoundError: If the label of `filepath` does not exist, or if
@@ -716,7 +702,7 @@ class CassiniISS(oops.Host):
         # Build each row's Snapshot when the iteration reaches it
         def snapshots():
             for row_dict in rows:
-                row_dict = _iso_row_times(CassiniISS._padded_clock_counts(row_dict))
+                row_dict = CassiniISS._padded_clock_counts(row_dict)
                 image_path = (str(row_dict['VOLUME_ID']) + '/'
                               + str(row_dict['FILE_SPECIFICATION_NAME']))
                 obs = CassiniISS._make_snapshot(row_dict, image_path=image_path,
@@ -952,8 +938,9 @@ class CassiniISS(oops.Host):
                 header = VicarImage(image_path, strict=False)
             return (None, header, header.data_2d, image_path)
 
+        # Read with the source text of each value, which gives each time's text
         label = CassiniISS._read_fileinfo(fileinfo, formats='P', astrometry=astrometry,
-                                          pds3_options=pds3_options)
+                                          pds3_options={**pds3_options, 'sources': True})
         image_path = FCPath(label.filepath).parent / label['^IMAGE']
         if astrometry:
             return (label, None, None, image_path)

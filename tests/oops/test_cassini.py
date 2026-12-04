@@ -3,7 +3,6 @@
 ##########################################################################################
 """Tests for the mission-level support in host_cassini.oops._cassini."""
 
-import datetime
 import pathlib
 import re
 from typing import Any
@@ -18,11 +17,12 @@ from conftest import (FakeKernel, FakeSpice, FakeSpiceDB, kernel_for_months,
 from oops import OopsValueError
 from oops.body import Body
 from oops.host import HostFormatError, VicarHostError, WrongHostError
+from pdsparser import Pds3Label
 from vicar import VicarError
 
 from host_cassini.oops._cassini import (_Cassini, _cassini_obs_id_code, _cruise_kernels,
                                         _file_errors, _fix_cassini_ring_target, _is_null,
-                                        _iso_row_times, _iso_times, _metadata_subfields,
+                                        _label_dict, _metadata_subfields,
                                         _pds3_options_with_defaults, _sclk_from_tdb,
                                         _tdb_from_sclk, _without_nulls)
 
@@ -809,102 +809,64 @@ def test_metadata_subfields_without_items() -> None:
 # Times
 ##########################################################################################
 
-_PLUS_5 = datetime.timezone(datetime.timedelta(hours=5))
+
+# A label with a time in every form that the parser gives as a date or a time
+_TIME_LABEL = """PDS_VERSION_ID = PDS3
+START_TIME = 2005-016T13:01:59.8645Z
+CREATION_DATE = 2011-262
+CLOCK = 09:46:41
+TIMES = (2005-001T00:00:00.0004, 2005-01-02T12:30:00)
+GRID = ((2005-001, "x, y"), (12:30:00Z, 5))
+DAYS = {2005-001, 2005-002}
+COUNT = 5
+OBJECT = QUBE
+  START_TIME = 2017-213T11:30:47.891
+END_OBJECT = QUBE
+END
+"""
 
 
-@pytest.mark.parametrize(('value', 'expected'), [
-    (datetime.datetime(2005, 1, 16, 13, 1, 59, 864000), '2005-01-16T13:01:59.864Z'),
-    (datetime.datetime(2005, 1, 17, 9, 46, 41), '2005-01-17T09:46:41.000Z'),
-    (datetime.datetime(2005, 1, 17, 9, 46, 41, 864500), '2005-01-17T09:46:41.865Z'),
-    (datetime.datetime(2005, 1, 17, 23, 59, 59, 999600), '2005-01-18T00:00:00.000Z'),
-    (datetime.datetime(2005, 12, 31, 23, 59, 59, 999600), '2005-12-31T23:59:60.000Z'),
-    (datetime.datetime(2005, 1, 17, 2, 0, tzinfo=_PLUS_5), '2005-01-16T21:00:00.000Z'),
-    (datetime.date(2005, 1, 17), '2005-01-17'),
-    (datetime.time(9, 46, 41, 864000), '09:46:41.864Z'),
-    (datetime.time(2, 0, tzinfo=_PLUS_5), '21:00:00.000Z'),
-    ('2004-037T02:07:06.418Z', '2004-037T02:07:06.418Z'),
-    (1294562649, 1294562649),
-], ids=['datetime', 'to-the-second', 'half-a-millisecond', 'into-the-next-day',
-        'into-a-leap-second', 'time-zone', 'date', 'time-of-day',
-        'time-of-day-with-time-zone', 'text', 'not-a-time'])
-def test_iso_times(value: Any, expected: Any) -> None:
-    assert _iso_times(value) == expected
+def _time_label_dict(*, parsed_with_sources: bool = True,
+                     **options: Any) -> dict[str, Any]:
+    """The `_label_dict` of `_TIME_LABEL`, parsed with or without sources."""
+
+    label = Pds3Label(_TIME_LABEL, method='strict', sources=parsed_with_sources)
+    label_dict: dict[str, Any] = _label_dict(label, _pds3_options_with_defaults(options))
+    return label_dict
 
 
-@pytest.mark.parametrize(('text', 'expected'), [
-    ('2004-037T02:07:06.418Z', '2004-02-06T02:07:06.418Z'),
-    ('2000-157T20:23:28.509', '2000-06-05T20:23:28.509Z'),
-    ('2005-01-17T09:46:41', '2005-01-17T09:46:41.000Z'),
-    ('2005-01-17T09:46:41.5', '2005-01-17T09:46:41.500Z'),
-    ('2005-01-17T09:46:41.8645', '2005-01-17T09:46:41.865Z'),
-    ('2005-01-17T09:46:41.86449', '2005-01-17T09:46:41.864Z'),
-    ('2005-365T23:59:60.250Z', '2005-12-31T23:59:60.250Z'),
-    ('0000-000T00:00:00.000Z', '0000-000T00:00:00.000Z'),
-    ('2005-02-29T00:00:00.000', '2005-02-29T00:00:00.000'),
-    ('2005-01-17T24:00:00.000', '2005-01-17T24:00:00.000'),
-    ('2005-01-17T09:60:00.000', '2005-01-17T09:60:00.000'),
-    ('2005-01-17T09:46:60.000', '2005-01-17T09:46:60.000'),
-    ('Zeta 1Z', 'Zeta 1Z'),
-], ids=['day-of-year', 'without-z', 'to-the-second', 'one-decimal', 'rounded-up',
-        'rounded-down', 'leap-second', 'day-000', 'february-29', 'hour-24', 'minute-60',
-        'second-60', 'not-a-time'])
-def test_iso_times_of_text(text: str, expected: str) -> None:
-    assert _iso_times(text, text=True) == expected
+@pytest.mark.parametrize(('keys', 'expected'), [
+    (('START_TIME',), '2005-016T13:01:59.8645Z'),
+    (('CREATION_DATE',), '2011-262'),
+    (('CLOCK',), '09:46:41'),
+    (('TIMES',), ['2005-001T00:00:00.0004', '2005-01-02T12:30:00']),
+    (('GRID',), [['2005-001', 'x, y'], ['12:30:00Z', 5]]),
+    (('DAYS',), {'2005-001', '2005-002'}),
+    (('DAYS_list',), ['2005-001', '2005-002']),
+    (('COUNT',), 5),
+    (('QUBE', 'START_TIME'), '2017-213T11:30:47.891'),
+], ids=['date-time', 'date', 'time-of-day', 'sequence', '2-d-sequence', 'set',
+        'list-of-a-set', 'not-a-time', 'in-an-object'])
+def test_label_dict_gives_each_time_as_written(keys: tuple[str, ...],
+                                               expected: Any) -> None:
+    value: Any = _time_label_dict()
+    for key in keys:
+        value = value[key]
+    assert value == expected
 
 
-def test_iso_times_of_text_is_plain_text() -> None:
-    assert type(_iso_times(np.str_('2004-037T02:07:06.418'), text=True)) is str
+def test_label_dict_of_a_label_parsed_without_sources() -> None:
+    assert _time_label_dict(parsed_with_sources=False) == _time_label_dict()
 
 
-def test_iso_times_in_containers() -> None:
-    time = datetime.datetime(2005, 1, 17, 9, 46, 41)
-    text = '2005-01-17T09:46:41.000Z'
-    value = {'QUBE': {'START_TIME': time}, 'LIST': [time], 'TUPLE': (time,),
-             'SET': {time}}
-    assert _iso_times(value) == {'QUBE': {'START_TIME': text}, 'LIST': [text],
-                                 'TUPLE': (text,), 'SET': {text}}
+def test_label_dict_leaves_out_the_sources() -> None:
+    label_dict = _time_label_dict()
+    assert 'START_TIME_source' not in label_dict
+    assert 'START_TIME_source' not in label_dict['QUBE']
 
 
-def test_iso_times_leaves_its_input_unchanged() -> None:
-    time = datetime.datetime(2005, 1, 17, 9, 46, 41)
-    value = {'QUBE': {'START_TIME': time}}
-    _iso_times(value)
-    assert value == {'QUBE': {'START_TIME': time}}
-
-
-def _row(**changes: Any) -> dict[str, Any]:
-    """An index row with START_TIME, STOP_TIME and another time, and the masks."""
-
-    row = {'START_TIME': '2004-037T02:07:06.418', 'START_TIME_mask': False,
-           'STOP_TIME': '2004-037T02:07:06.498', 'STOP_TIME_mask': False,
-           'IMAGE_TIME': '2004-037T02:07:06.498', 'IMAGE_TIME_mask': False}
-    row.update(changes)
-    return row
-
-
-@pytest.mark.parametrize(('key', 'expected'), [
-    ('START_TIME', '2004-02-06T02:07:06.418Z'),
-    ('STOP_TIME', '2004-02-06T02:07:06.498Z'),
-    ('IMAGE_TIME', '2004-037T02:07:06.498'),
-    ('START_TIME_mask', False),
-], ids=['start', 'stop', 'other-column', 'mask'])
-def test_iso_row_times(key: str, expected: Any) -> None:
-    assert _iso_row_times(_row())[key] == expected
-
-
-def test_iso_row_times_leaves_a_masked_value() -> None:
-    row = _row(STOP_TIME='1900-001T00:00:00.000', STOP_TIME_mask=True)
-    assert _iso_row_times(row)['STOP_TIME'] == '1900-001T00:00:00.000'
-
-
-def test_iso_row_times_without_the_columns() -> None:
-    assert _iso_row_times({'IMAGE_TIME': '2004-037T02:07:06.498'}) == {
-        'IMAGE_TIME': '2004-037T02:07:06.498'}
-
-
-def test_iso_row_times_leaves_the_row_unchanged() -> None:
-    row = _row()
-    _iso_row_times(row)
-    assert row == _row()
+def test_label_dict_keeps_the_sources_asked_for() -> None:
+    label_dict = _time_label_dict(sources=True)
+    assert label_dict['QUBE']['START_TIME_source'] == '2017-213T11:30:47.891'
 
 ##########################################################################################

@@ -299,7 +299,7 @@ def test_image_times(image_pair: Observations) -> None:
 def test_image_metadata(tmp_path: pathlib.Path) -> None:
     path = write_pds3_cube(tmp_path, TARGET_DESC='N/A')
     (vis, _) = CassiniVIMS.from_file(path)
-    times = {'START_TIME': START_TIME + 'Z', 'STOP_TIME': STOP_TIME + 'Z'}
+    times = {'START_TIME': START_TIME, 'STOP_TIME': STOP_TIME}
     assert vis.label_dict == (Pds3Label(path, method='strict', sources=False).as_dict()
                               | times)
     assert 'TARGET_DESC' not in vis.dict
@@ -331,9 +331,9 @@ def test_isis_cube_metadata_at_top_level(tmp_path: pathlib.Path) -> None:
     assert ir.dict['START_TIME'] == ir.header_dict['QUBE']['START_TIME']
 
 
-def test_isis_cube_time_in_an_object_is_iso_text(tmp_path: pathlib.Path) -> None:
+def test_isis_cube_time_in_an_object_is_its_text(tmp_path: pathlib.Path) -> None:
     (_, ir) = CassiniVIMS.from_file(write_isis_cube(tmp_path))
-    assert ir.header_dict['QUBE']['START_TIME'] == '2005-01-01T00:00:00.000Z'
+    assert ir.header_dict['QUBE']['START_TIME'] == START_TIME
 
 
 def test_astrometry_reads_no_data(tmp_path: pathlib.Path) -> None:
@@ -603,18 +603,18 @@ def test_from_index_blank_backplane_sclk_uses_start_time() -> None:
     assert ir.time[0] == approx_time(julian.tdb_from_iso(START_TIME))
 
 
-def test_label_from_index_row_backplane_start_time_is_iso_text() -> None:
+def test_label_from_index_row_backplane_start_time() -> None:
     # The fake clock kernel reads a count as seconds TDB
     row = index_row(BACKPLANE_SCLK_START_COUNT='1294638282.666')
     label = CassiniVIMS._label_from_index_row(row)
-    assert label['START_TIME'] == '2041-01-09T17:43:33.482Z'
+    assert label['START_TIME'] == '2041-01-09T17:43:33.482'
 
 
-def test_from_index_gives_iso_start_and_stop_times() -> None:
+def test_from_index_gives_the_tables_times() -> None:
     row = index_row(START_TIME='2005-001T00:00:00.000', STOP_TIME='2005-001T00:00:10.000')
     [(_, ir)] = CassiniVIMS.from_index('INDEX.LBL', row_dicts=[row])
-    assert ir.dict['START_TIME'] == '2005-01-01T00:00:00.000Z'
-    assert ir.dict['STOP_TIME'] == '2005-01-01T00:00:10.000Z'
+    assert ir.dict['START_TIME'] == '2005-001T00:00:00.000'
+    assert ir.dict['STOP_TIME'] == '2005-001T00:00:10.000'
 
 
 def test_label_from_index_row_leaves_row_unchanged() -> None:
@@ -1151,15 +1151,21 @@ CUBE_VALUES = {
     'VIS': {'type': 'TimedImage', 'detector': 'VIS', 'sampling': 'NORMAL',
             'label_target': 'ENCELADUS', 'target': 'ENCELADUS', 'lightsource': 'SUN',
             'observation_id': 'VIMS_286EN_SPOLE001', 'spice_frame_name': 'CASSINI_VIMS_V',
-            'spice_frame_id': -82370, 'uv_shape': (10, 4),
-            'START_TIME': '2017-08-01T11:30:47.891Z',
-            'STOP_TIME': '2017-08-01T11:31:36.413Z'},
+            'spice_frame_id': -82370, 'uv_shape': (10, 4)},
     'IR': {'type': 'TimedImage', 'detector': 'IR', 'sampling': 'NORMAL',
            'label_target': 'ENCELADUS', 'target': 'ENCELADUS', 'lightsource': 'SUN',
            'observation_id': 'VIMS_286EN_SPOLE001', 'spice_frame_name': 'CASSINI_VIMS_IR',
-           'spice_frame_id': -82371, 'uv_shape': (10, 4),
-           'START_TIME': '2017-08-01T11:30:47.891Z',
-           'STOP_TIME': '2017-08-01T11:31:36.413Z'},
+           'spice_frame_id': -82371, 'uv_shape': (10, 4)},
+}
+
+# The START_TIME and STOP_TIME of v1880282410_1 as each source writes them
+CUBE_TIMES = {
+    'lbl'  : {'START_TIME': '2017-213T11:30:47.891',
+              'STOP_TIME': '2017-213T11:31:36.413'},
+    'qub'  : {'START_TIME': '2017-213T11:30:47.891Z',
+              'STOP_TIME': '2017-213T11:31:36.413Z'},
+    'index': {'START_TIME': '2017-08-01T11:30:47.891',
+              'STOP_TIME': '2017-08-01T11:31:36.413'},
 }
 
 
@@ -1197,10 +1203,13 @@ def channel_values(obs: Any) -> dict[str, Any]:
 
 @pytest.mark.parametrize('source', ['lbl', 'qub', 'index'])
 def test_archive_vims_values(source: str) -> None:
-    """The label, the cube and the index row of v1880282410_1 give the same values."""
+    """The label, the cube and the index row of v1880282410_1 give the same values, and
+    each its own text of the times."""
 
     (vis, ir) = cube_source(source)
-    assert {'VIS': channel_values(vis), 'IR': channel_values(ir)} == CUBE_VALUES
+    expected = {channel: values | CUBE_TIMES[source]
+                for (channel, values) in CUBE_VALUES.items()}
+    assert {'VIS': channel_values(vis), 'IR': channel_values(ir)} == expected
 
 
 @pytest.mark.parametrize('source', ['lbl', 'qub', 'index'])
