@@ -1459,8 +1459,8 @@ class CassiniVIMS(oops.Host):
             planets (int | list[int] | tuple[int, ...], optional): The planets to
                 define, as for :meth:`~oops.Body.define_solar_system`. None or 0 means
                 all. Saturn (6) is always defined, because the spacecraft path is defined
-                from Saturn's, so a list without 6 gets 6 added; the list given is not
-                changed.
+                from Saturn's, so a number or a list without 6, an empty list included,
+                gets 6 added; the list given is not changed.
             asof (str, optional): Only use SPICE kernels that existed before this date;
                 None to ignore. The date also chooses the instrument kernel that the
                 host reads and furnishes. The cruise C kernels are the exception: they

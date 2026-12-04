@@ -5,6 +5,7 @@
 import contextlib
 import datetime
 import inspect
+import numbers
 import re
 
 import numpy as np
@@ -173,8 +174,8 @@ class _Cassini:
             planets (int | list[int] | tuple[int, ...], optional): The planets to
                 define, as for :meth:`~oops.Body.define_solar_system`. None or 0 means
                 all. Saturn (6) is always defined, because the spacecraft path is defined
-                from Saturn's, so a list without 6 gets 6 added; the list given is not
-                changed.
+                from Saturn's, so a number or a list without 6, an empty list included,
+                gets 6 added; the list given is not changed.
             asof (str, optional): Only use SPICE kernels that existed before this date;
                 None to ignore. The cruise C kernels of `_CRUISE_CKS` are the exception:
                 neither the table nor the SPICE database gives them a release date, so
@@ -193,9 +194,12 @@ class _Cassini:
         # Make sure the leap seconds have been loaded
         oops.spice.load_leap_seconds()
 
-        # The spacecraft path is defined from Saturn's, so Saturn is always defined
-        if planets:
-            planets = [planets] if isinstance(planets, int) else list(planets)
+        # The spacecraft path is defined from Saturn's, so Saturn is always defined. As in
+        # define_solar_system, only None and 0 mean every planet; an empty sequence is
+        # an explicit selection of none
+        is_number = isinstance(planets, numbers.Integral)
+        if planets is not None and not (is_number and planets == 0):
+            planets = [planets] if is_number else list(planets)
             if 6 not in planets:
                 planets = [*planets, 6]
 

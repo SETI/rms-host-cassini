@@ -251,7 +251,9 @@ def test_initialize_defines_the_solar_system(fake_spice: FakeSpice) -> None:
 
 @pytest.mark.parametrize(('planets', 'passed'), [
     ([5, 7], [5, 7, 6]), (5, [5, 6]), ([5, 6], [5, 6]), (None, None), (0, 0),
-], ids=['list-without-saturn', 'one-planet', 'list-with-saturn', 'none', 'zero'])
+    ([], [6]), (np.int64(5), [5, 6]),
+], ids=['list-without-saturn', 'one-planet', 'list-with-saturn', 'none', 'zero',
+        'empty-list', 'numpy-integer'])
 def test_initialize_always_defines_saturn(fake_spice: FakeSpice, planets: Any,
                                           passed: Any) -> None:
     _Cassini.initialize(planets=planets)

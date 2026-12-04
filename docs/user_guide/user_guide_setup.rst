@@ -121,7 +121,8 @@ opening the first product:
     The planets whose bodies OOPS defines, by number from 1 for Mercury to 9 for Pluto,
     as one number or a tuple of them. None, the default, or 0 defines all nine. Saturn,
     planet 6, is always defined, because the spacecraft's path is defined from it. A
-    list without Saturn gets it added; the list you give is not changed.
+    number or a tuple without Saturn, an empty tuple included, gets it added; the
+    tuple you give is not changed.
 
 ``irregulars``
     True, the default, to define the irregular moons.
