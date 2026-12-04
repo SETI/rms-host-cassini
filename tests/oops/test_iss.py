@@ -1052,6 +1052,18 @@ def test_from_file_header_day_000_stays_as_written(tmp_path: pathlib.Path) -> No
     assert obs.header_dict['EARTH_RECEIVED_START_TIME'] == '0000-000T00:00:00.000Z'
 
 
+# A time given to a fraction of a millisecond, which the observation keeps
+_SUB_MS_TIME = '2005-015T18:30:01.0004'
+
+
+@uses_iss_file
+def test_from_file_time_keeps_every_digit(tmp_path: pathlib.Path) -> None:
+    path = write_pds3_image(tmp_path, IMAGE_TIME=_SUB_MS_TIME)
+    obs = CassiniISS.from_file(path, astrometry=True)
+    assert obs.time[1] == approx_time(julian.tdb_from_iso(_SUB_MS_TIME))
+    assert obs.dict['IMAGE_TIME'] == _SUB_MS_TIME
+
+
 @pytest.mark.parametrize(('item', 'header', 'expected'), [
     ('TARGET_DESC', 'Zeta 1Z', 'Zeta 1Z'),
     ('IMAGE_NUMBER', 1484573295, '1484573295'),
@@ -1335,6 +1347,14 @@ def test_from_index_gives_the_tables_times(tmp_path: pathlib.Path) -> None:
     obs = next(CassiniISS.from_index(path))
     assert obs.dict['START_TIME'] == '2005-015T18:30:00.000'
     assert obs.dict['STOP_TIME'] == '2005-015T18:30:01.000'
+
+
+def test_from_index_time_keeps_every_digit(tmp_path: pathlib.Path) -> None:
+    path = write_index(tmp_path, START_TIME=[_SUB_MS_TIME] * 2,
+                       SHUTTER_STATE_ID=['DISABLED'] * 2)
+    obs = next(CassiniISS.from_index(path))
+    assert obs.time[0] == approx_time(julian.tdb_from_iso(_SUB_MS_TIME))
+    assert obs.dict['START_TIME'] == _SUB_MS_TIME
 
 
 def test_from_index_keeps_the_early_cruise_counts(tmp_path: pathlib.Path) -> None:

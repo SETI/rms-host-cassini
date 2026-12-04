@@ -544,6 +544,17 @@ def test_label_time_is_its_text(tmp_path: pathlib.Path) -> None:
     assert obs.dict['START_TIME'] == '2005-001T00:00:00Z'
 
 
+# A time given to a fraction of a millisecond, which the observation keeps
+_SUB_MS_TIME = '2005-001T00:00:00.0004'
+
+
+def test_from_file_time_keeps_every_digit(tmp_path: pathlib.Path) -> None:
+    obs = CassiniUVIS.from_file(write_qube(tmp_path, START_TIME=_SUB_MS_TIME),
+                                astrometry=True)
+    assert obs.time[0] == approx_time(julian.tdb_from_iso(_SUB_MS_TIME))
+    assert obs.dict['START_TIME'] == _SUB_MS_TIME
+
+
 def test_pointing_subfields(tmp_path: pathlib.Path) -> None:
     obs = CassiniUVIS.from_file(write_qube(tmp_path))
     assert obs.ck_object_id == -82000
@@ -718,6 +729,13 @@ def test_from_index_gives_the_tables_times(tmp_path: pathlib.Path) -> None:
     obs = next(CassiniUVIS.from_index(path))
     assert obs.dict['START_TIME'] == '2005-001T00:00:00.000'
     assert obs.dict['STOP_TIME'] == '2005-001T00:01:00.000'
+
+
+def test_from_index_time_keeps_every_digit(tmp_path: pathlib.Path) -> None:
+    path = write_uvis_index(tmp_path, START_TIME=[_SUB_MS_TIME] * 4)
+    obs = next(CassiniUVIS.from_index(path))
+    assert obs.time[0] == approx_time(julian.tdb_from_iso(_SUB_MS_TIME))
+    assert obs.dict['START_TIME'] == _SUB_MS_TIME
 
 
 def test_from_index_needs_its_supplement(tmp_path: pathlib.Path) -> None:

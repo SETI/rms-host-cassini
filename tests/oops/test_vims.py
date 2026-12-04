@@ -617,6 +617,24 @@ def test_from_index_gives_the_tables_times() -> None:
     assert ir.dict['STOP_TIME'] == '2005-001T00:00:10.000'
 
 
+# A time given to a fraction of a millisecond, which the observation keeps
+_SUB_MS_TIME = '2005-001T00:00:00.0004'
+
+
+def test_from_index_time_keeps_every_digit() -> None:
+    [(_, ir)] = CassiniVIMS.from_index('INDEX.LBL',
+                                       row_dicts=[index_row(START_TIME=_SUB_MS_TIME)])
+    assert ir.time[0] == approx_time(julian.tdb_from_iso(_SUB_MS_TIME))
+    assert ir.dict['START_TIME'] == _SUB_MS_TIME
+
+
+def test_from_file_time_keeps_every_digit(tmp_path: pathlib.Path) -> None:
+    (_, ir) = CassiniVIMS.from_file(write_pds3_cube(tmp_path, START_TIME=_SUB_MS_TIME),
+                                    astrometry=True)
+    assert ir.time[0] == approx_time(julian.tdb_from_iso(_SUB_MS_TIME))
+    assert ir.dict['START_TIME'] == _SUB_MS_TIME
+
+
 def test_label_from_index_row_leaves_row_unchanged() -> None:
     row = index_row()
     CassiniVIMS._label_from_index_row(row)
