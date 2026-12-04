@@ -66,7 +66,8 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   single observation in one first. What the instruments share lives in `oops/_cassini.py`:
   `_CMATRIX_ROTATION`, `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers
   `_cassini_obs_id_code()` and `_fix_cassini_ring_target()`, `_file_errors()`, the null
-  handling of `_without_nulls()`, and the clock conversions. Keep them out of
+  handling of `_without_nulls()`, the clock conversions, and the time text of
+  `_iso_times()` and `_iso_row_times()`. Keep them out of
   `oops/__init__.py`, which the instrument modules can't import from without a circular
   import.
 - Every PDS3 product label is parsed with the "strict" method, after the host's
