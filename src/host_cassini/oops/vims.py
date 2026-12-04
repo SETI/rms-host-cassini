@@ -21,7 +21,7 @@ from pdsparser import Pds3Label
 
 import oops
 from oops.host import HostFormatError, HostIndexError, WrongHostError
-from ._cassini import (_Cassini, _cassini_obs_id_code, _CMATRIX_ROTATION, _file_errors,
+from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
                        _fix_cassini_ring_target, _iso_row_times, _iso_times,
                        _metadata_subfields, _pds3_options_with_defaults, _read_label,
                        _tdb_from_sclk, _without_nulls)
@@ -355,7 +355,8 @@ class CassiniVIMS(oops.Host):
             observations chosen by a slice or a tuple.
 
             Each observation has subfields `dict`, `host`, `instrument`, `detector`,
-            `sampling`, `spice_kernels`, `spice_to_frame`, `spice_frame_name`,
+            `sampling`, `spice_kernels`, `spice_to_frame` (the identity, because the
+            observation's frame is the SPICE frame itself), `spice_frame_name`,
             `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
             `spice_frame_is_frozen` (False); `label_target` and `observation_id` when
             the label gives their items; `filepath`, `basename` and `image_url`, which
@@ -1050,7 +1051,7 @@ class CassiniVIMS(oops.Host):
                 kernels = _Cassini.used_kernels(obs.time, 'vims', ck=using_cks,
                                                 return_all_planets=False)
                 obs.insert_subfield('spice_kernels', kernels)
-                obs.insert_subfield('spice_to_frame', _CMATRIX_ROTATION)
+                obs.insert_subfield('spice_to_frame', oops.Matrix3.IDENTITY)
                 obs.insert_subfield('spice_frame_name', frame_names[k])
                 obs.insert_subfield('spice_frame_id', _FRAME_IDS[frame_names[k]])
                 obs_pair[k] = obs

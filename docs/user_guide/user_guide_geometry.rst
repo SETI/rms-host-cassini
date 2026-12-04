@@ -52,8 +52,7 @@ A UVIS or VIMS observation uses the SPICE frame of its detector or channel as it
 ``CASSINI_VIMS_V``, or ``CASSINI_VIMS_IR``. The IR channel of a VIMS cube uses the frame
 of its solar port, ``CASSINI_VIMS_IR_SOL``, when ``TARGET_NAME`` is ``SUN`` or
 ``OBSERVATION_ID`` contains ``_SOL``. The ``spice_to_frame`` subfield of these
-observations also holds the rotation of 180° about the boresight, although their frame
-is the SPICE frame itself.
+observations is the identity matrix, because their frame is the SPICE frame itself.
 
 The hosts do not check that the C kernels hold the pointing of an observation. An
 observation without pointing is still built, and its frame raises the SPICE error, such

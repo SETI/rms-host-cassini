@@ -270,6 +270,9 @@ def test_image_frames(image_pair: Observations) -> None:
     (vis, ir) = image_pair
     assert vis.frame == oops.Frame.as_wayframe('CASSINI_VIMS_V')
     assert ir.frame == oops.Frame.as_wayframe('CASSINI_VIMS_IR')
+    # Each observation frame is the SPICE frame itself
+    assert vis.spice_to_frame is oops.Matrix3.IDENTITY
+    assert ir.spice_to_frame is oops.Matrix3.IDENTITY
 
 
 def test_image_fovs(image_pair: Observations) -> None:

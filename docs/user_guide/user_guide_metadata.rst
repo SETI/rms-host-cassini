@@ -190,8 +190,9 @@ is absent.
    * - ``spice_kernels``
      - The names of the SPICE kernels that apply to the observation.
    * - ``spice_frame_name``, ``spice_frame_id``, ``spice_to_frame``
-     - The SPICE frame of the instrument, listed below, and a rotation of 180° about
-       the boresight (see :doc:`user_guide_geometry`).
+     - The SPICE frame of the instrument, listed below, and the rotation from that
+       frame to the observation's frame: 180° about the boresight for ISS, and the
+       identity matrix for UVIS and VIMS (see :doc:`user_guide_geometry`).
    * - ``ck_object_id``, ``ck_sclk_id``, ``spice_frame_is_frozen``
      - -82000, -82, and False (see :doc:`user_guide_geometry`).
    * - ``filepath``, ``basename``, ``image_url``, ``image_abspath``, ``label_url``,

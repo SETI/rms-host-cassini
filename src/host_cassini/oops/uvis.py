@@ -13,9 +13,9 @@ from pdsparser import Pds3Label
 
 import oops
 from oops.host import HostFormatError, HostIndexError
-from ._cassini import (_Cassini, _cassini_obs_id_code, _CMATRIX_ROTATION,
-                       _file_errors, _iso_row_times, _iso_times, _metadata_subfields,
-                       _pds3_options_with_defaults, _read_label, _without_nulls)
+from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors, _iso_row_times,
+                       _iso_times, _metadata_subfields, _pds3_options_with_defaults,
+                       _read_label, _without_nulls)
 
 __all__ = ['CassiniUVIS']
 
@@ -225,8 +225,10 @@ class CassiniUVIS(oops.Host):
 
             Each observation has subfields `dict`, `label_dict`, `host`, `instrument`,
             `detector`, `product_type`, `line_window`, `line_bin`, `band_window`,
-            `band_bin`, `samples`, `spice_kernels`, `spice_to_frame`, `spice_frame_name`,
-            `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
+            `band_bin`, `samples`, `spice_kernels`, `spice_to_frame` (the identity,
+            because the observation's frame is the SPICE frame itself),
+            `spice_frame_name`, `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id`
+            (-82) and
             `spice_frame_is_frozen` (False); `sampling` unless it is a TIME_SERIES;
             `label_target` and `observation_id` when the label gives their items;
             `filepath`, `basename` and `image_url`, which name the data file;
@@ -803,7 +805,7 @@ class CassiniUVIS(oops.Host):
         kernels = _Cassini.used_kernels(obs.time, 'uvis', ck=(overrides['frame'] is None),
                                         return_all_planets=False)
         obs.insert_subfield('spice_kernels', kernels)
-        obs.insert_subfield('spice_to_frame', _CMATRIX_ROTATION)
+        obs.insert_subfield('spice_to_frame', oops.Matrix3.IDENTITY)
         obs.insert_subfield('spice_frame_name', frame_name)
         obs.insert_subfield('spice_frame_id', _FRAME_IDS[frame_name])
 
@@ -884,7 +886,7 @@ class CassiniUVIS(oops.Host):
         kernels = _Cassini.used_kernels(obs.time, 'uvis', ck=(overrides['frame'] is None),
                                         return_all_planets=False)
         obs.insert_subfield('spice_kernels', kernels)
-        obs.insert_subfield('spice_to_frame', _CMATRIX_ROTATION)
+        obs.insert_subfield('spice_to_frame', oops.Matrix3.IDENTITY)
         obs.insert_subfield('spice_frame_name', frame_name)
         obs.insert_subfield('spice_frame_id', _FRAME_IDS[frame_name])
 
@@ -974,7 +976,7 @@ class CassiniUVIS(oops.Host):
         kernels = _Cassini.used_kernels(obs.time, 'uvis', ck=(overrides['frame'] is None),
                                         return_all_planets=False)
         obs.insert_subfield('spice_kernels', kernels)
-        obs.insert_subfield('spice_to_frame', _CMATRIX_ROTATION)
+        obs.insert_subfield('spice_to_frame', oops.Matrix3.IDENTITY)
         obs.insert_subfield('spice_frame_name', frame_name)
         obs.insert_subfield('spice_frame_id', _FRAME_IDS[frame_name])
 

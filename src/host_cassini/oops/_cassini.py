@@ -17,19 +17,6 @@ import oops
 from oops.body import Body
 
 
-# There are two C-matrix conventions here, related by _CMATRIX_ROTATION (a 180-degree spin
-# about the boresight):
-#   * spice-frame: the pointing straight from SPICE (a CK or cspyce.pxform), i.e.
-#     the J2000 -> CASSINI_ISS_<camera> rotation. Axes: z along the line of
-#     sight, x to the left, y up.
-#   * oops-frame: the oops observation frame that the FOV uses. Axes follow the
-#     oops convention: z along the line of sight, x to the right, y down.
-# oops-frame = _CMATRIX_ROTATION * spice-frame. The instrument's internal coordinate
-# system matches the oops-frame, so a recorded (spice-frame) C-matrix is rotated by
-# _CMATRIX_ROTATION to build the observation frame. The generic
-# Snapshot.get_spice_cmatrix() uses this matrix as attribute `spice_to_frame`.
-_CMATRIX_ROTATION = oops.Matrix3([[-1,0,0],[0,-1,0],[0,0,1]])
-
 # The NAIF ID of the Cassini spacecraft clock
 _CASSINI_SCLK = -82
 

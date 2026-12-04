@@ -363,6 +363,8 @@ def test_spice_frame(tmp_path: pathlib.Path,
     obs = CassiniUVIS.from_file(write(tmp_path))
     assert obs.spice_frame_name == frame_name
     assert obs.spice_frame_id == frame_id
+    # The observation frame is the SPICE frame itself
+    assert obs.spice_to_frame is oops.Matrix3.IDENTITY
 
 ##########################################################################################
 # Options and dispatch

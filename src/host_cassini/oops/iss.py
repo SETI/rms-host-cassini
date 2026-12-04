@@ -12,12 +12,26 @@ from pdsparser import Pds3Label
 from vicar     import VicarImage, VicarLabel
 
 import oops
-from ._cassini import (_Cassini, _CMATRIX_ROTATION, _POINTING_SUBFIELDS, _file_errors,
+from ._cassini import (_Cassini, _POINTING_SUBFIELDS, _file_errors,
                        _fix_cassini_ring_target, _iso_row_times, _iso_times,
                        _pds3_options_with_defaults, _read_label, _sclk_from_tdb,
                        _tdb_from_sclk, _without_nulls)
 
 __all__ = ['CassiniISS']
+
+# There are two C-matrix conventions for a camera, related by _CMATRIX_ROTATION (a
+# 180-degree spin about the boresight):
+#   * spice-frame: the pointing straight from SPICE (a CK or cspyce.pxform), i.e. the
+#     J2000 to CASSINI_ISS_<camera> rotation. Axes: z along the line of sight, x to the
+#     left, y up.
+#   * oops-frame: the oops observation frame that the FOV uses. Axes follow the oops
+#     convention: z along the line of sight, x to the right, y down.
+# oops-frame = _CMATRIX_ROTATION * spice-frame. The camera's internal coordinate system
+# matches the oops-frame, so a recorded (spice-frame) C-matrix is rotated by
+# _CMATRIX_ROTATION to build the observation frame. Observation.get_spice_cmatrix() and
+# set_spice_cmatrix() use this matrix as the subfield `spice_to_frame`. A UVIS or VIMS
+# observation frame is the SPICE frame itself, so its `spice_to_frame` is the identity.
+_CMATRIX_ROTATION = oops.Matrix3([[-1,0,0],[0,-1,0],[0,0,1]])
 
 # Create a master version of the NAC and WAC distortion models from
 #   Owen Jr., W.M., 2003. Cassini ISS Geometric Calibration of April 2003.
@@ -445,8 +459,10 @@ class CassiniISS(oops.Host):
             that `select` chooses, with these subfields:
 
             * `host`, `instrument`, `detector`, `sampling`, `texp`, `spice_kernels`,
-              `spice_to_frame`, `spice_frame_name`, `spice_frame_id`, `ck_object_id`
-              (-82000), `ck_sclk_id` (-82) and `spice_frame_is_frozen` (False), always.
+              `spice_to_frame` (a rotation of 180 degrees about the boresight, from the
+              SPICE frame of the camera to the observation's frame), `spice_frame_name`,
+              `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
+              `spice_frame_is_frozen` (False), always.
             * `filepath` and `basename`, which name the image file also when `fileinfo`
               is its label, and `image_url`, its absolute path or URL.
             * `image_abspath`, the local path of the image file, when it was read: unless

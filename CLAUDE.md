@@ -64,12 +64,16 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
 - The hosts apply the standard overrides through `oops.Host._apply_overrides()` and `select`
   through `oops.Host._apply_select()`. `_apply_select()` needs a tuple, so UVIS wraps a
   single observation in one first. What the instruments share lives in `oops/_cassini.py`:
-  `_CMATRIX_ROTATION`, `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers
-  `_cassini_obs_id_code()` and `_fix_cassini_ring_target()`, `_file_errors()`, the null
-  handling of `_without_nulls()`, the clock conversions, and the time text of
-  `_iso_times()` and `_iso_row_times()`. Keep them out of
-  `oops/__init__.py`, which the instrument modules can't import from without a circular
-  import.
+  `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers `_cassini_obs_id_code()`
+  and `_fix_cassini_ring_target()`, `_file_errors()`, the null handling of
+  `_without_nulls()`, the clock conversions, and the time text of `_iso_times()` and
+  `_iso_row_times()`. Keep them out of `oops/__init__.py`, which the instrument modules
+  can't import from without a circular import.
+- The `spice_to_frame` subfield is the rotation from the SPICE frame to the observation
+  frame, which `Observation.get_spice_cmatrix()` and `set_spice_cmatrix()` apply. It is
+  `_CMATRIX_ROTATION` in `iss.py` for ISS, whose camera frames are Cmatrix frames that
+  flip the SPICE frames, and `oops.Matrix3.IDENTITY` for UVIS and VIMS, whose frames are
+  the SPICE frames registered as they are.
 - Every PDS3 product label is parsed with the "strict" method, after the host's
   `_correct_label_text()`, which corrects each defect that strict refuses in the current
   archive; there is no second try with another method. Index and supplement labels are
