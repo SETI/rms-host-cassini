@@ -284,6 +284,12 @@ def test_initialize_rejects_fov_units_other_than_degrees(
         CassiniISS.initialize()
 
 
+def test_initialize_reads_dated_instrument_kernel(fake_spicedb: FakeSpiceDB) -> None:
+    CassiniISS.initialize(asof='2008-01-01')
+    assert fake_spicedb.named('select_inst')[-1] == (
+        (-82,), {'types': 'IK', 'inst': 'ISS', 'asof': '2008-01-01T00:00:00'})
+
+
 def test_initialize_loads_default_instruments(initialized_iss: FakeSpiceDB) -> None:
     assert _Cassini.loaded_instruments == ['ISS', 'VIMS', 'CIRS', 'UVIS']
 

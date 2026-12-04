@@ -190,6 +190,12 @@ def test_circular_fov() -> None:
         (scale, scale))
 
 
+def test_initialize_reads_dated_instrument_kernel(fake_spicedb: FakeSpiceDB) -> None:
+    CassiniUVIS.initialize(asof='2008-01-01')
+    assert fake_spicedb.named('select_inst')[-1] == (
+        (-82,), {'types': 'IK', 'inst': 'UVIS', 'asof': '2008-01-01T00:00:00'})
+
+
 def test_initialize_rejects_unknown_fov_shape(uvis_kernel: FakeSpiceDB) -> None:
     uvis_kernel.kernel_dict = uvis_ik_dict(shape='POLYGON')
     with pytest.raises(oops.OopsValueError, match='Unrecognized FOV_SHAPE: POLYGON'):

@@ -301,7 +301,7 @@ def test_initialize_none_marks_every_month_loaded(kind: str) -> None:
 
 
 @pytest.mark.parametrize(('ck', 'gapfill', 'expected'), [
-    ('reconstructed', True, [((-82,), {'name': 'CAS-CK-GAPFILL'})]),
+    ('reconstructed', True, [((-82,), {'name': 'CAS-CK-GAPFILL', 'asof': None})]),
     ('reconstructed', False, []),
     ('predicted', True, []),
     ('none', True, []),
@@ -310,6 +310,20 @@ def test_initialize_gapfill(fake_spicedb: FakeSpiceDB, ck: str, gapfill: bool,
                             expected: list[Any]) -> None:
     _Cassini.initialize(ck=ck, gapfill=gapfill)
     assert fake_spicedb.named('furnish_ck') == expected
+
+
+def test_initialize_chooses_gapfill_cks_by_date(fake_spicedb: FakeSpiceDB) -> None:
+    _Cassini.initialize(asof='2010-01-01')
+    assert fake_spicedb.named('furnish_ck') == [
+        ((-82,), {'name': 'CAS-CK-GAPFILL', 'asof': '2010-01-01'})]
+
+
+def test_initialize_loads_every_gapfill_ck_when_none_has_a_date(
+        fake_spicedb: FakeSpiceDB) -> None:
+    # The SPICE database gives the gapfill kernels no release date, which no date selects
+    fake_spicedb.undated = {'CAS-CK-GAPFILL'}
+    _Cassini.initialize(asof='2010-01-01')
+    assert fake_spicedb.named('furnish_ck')[-1] == ((-82,), {'name': 'CAS-CK-GAPFILL'})
 
 
 def test_initialize_opens_and_closes_the_database(fake_spicedb: FakeSpiceDB) -> None:
@@ -599,6 +613,13 @@ def test_cruise_kernels_resolve_under_the_spice_path(
 
 def test_cruise_kernels_reach_a_month_they_cover() -> None:
     _Cassini.initialize()
+    assert _filespecs(_Cassini.CK_LIST[_CRUISE_MID_1999]) == [
+        'Cassini/CK-cruise/99001_99093rc.bc']
+
+
+def test_cruise_kernels_are_loaded_whatever_the_date() -> None:
+    # No release date is known for them, so no date leaves one out
+    _Cassini.initialize(asof='1997-01-01')
     assert _filespecs(_Cassini.CK_LIST[_CRUISE_MID_1999]) == [
         'Cassini/CK-cruise/99001_99093rc.bc']
 

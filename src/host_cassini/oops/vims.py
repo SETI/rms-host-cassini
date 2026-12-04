@@ -1445,7 +1445,11 @@ class CassiniVIMS(oops.Host):
             planets (list, optional): A list of planets to pass to
                 :meth:`~oops.Body.define_solar_system`. None or 0 means all.
             asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore.
+                None to ignore. The date also chooses the instrument kernel that the
+                host reads and furnishes. The cruise C kernels are the exception: they
+                have no release date, so they are loaded whatever the date. The gapfill
+                C kernels have no release date in the SPICE database either, so when
+                none of them was released by the date, every one is loaded.
             spk (str, optional): The set of SP kernels to load, 'reconstructed' or
                 'predicted' (case-insensitive); 'none' to load no SP kernels
                 automatically, leaving their handling to the caller.
@@ -1465,7 +1469,8 @@ class CassiniVIMS(oops.Host):
         _Cassini.load_instruments(asof=asof)
 
         # Load the instrument kernel
-        CassiniVIMS._INSTRUMENT_KERNEL = _Cassini.spice_instrument_kernel('VIMS')[0]
+        CassiniVIMS._INSTRUMENT_KERNEL = _Cassini.spice_instrument_kernel(
+            'VIMS', asof=asof)[0]
         CassiniVIMS._initialized = True
 
     @staticmethod

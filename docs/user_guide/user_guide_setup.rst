@@ -130,10 +130,12 @@ opening the first product:
 ``asof``
     A date, such as ``'2010-01-01'``, to use only the kernels that existed before it;
     None, the default, uses the latest kernels. It applies to the planetary kernels, the
-    ephemerides of the spacecraft, the reconstructed and predicted C kernels, and the
-    clock, frame, and instrument kernels. It does not apply to the gapfill and cruise C
-    kernels, or to the instrument kernel that each host reads in its first call, which
-    is always the latest one.
+    ephemerides of the spacecraft, the C kernels, the clock, frame, and instrument
+    kernels, and the instrument kernel that each host reads in its first call. The
+    cruise C kernels are the exception: they have no release date, so they are loaded
+    whatever the date. The gapfill C kernels have no release date in the kernel
+    database either, so when none of them was released by the date, every one of them
+    is loaded, as without a date. With the database as it is, that is always the case.
 
 The three hosts share these kernels, so the arguments of the first call to initialize
 any host decide them. A later call to ``initialize``, of the same host or of another,

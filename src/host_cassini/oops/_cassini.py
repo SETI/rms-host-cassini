@@ -34,7 +34,8 @@ _POINTING_SUBFIELDS = {
 # them, and it is never changed, so without this table no cruise image outside the
 # Jupiter flyby has pointing (issue 42). The table goes when the kernel database is
 # replaced. The files are listed by start time, so that a later one is furnished after,
-# and takes precedence over, an earlier one that it overlaps.
+# and takes precedence over, an earlier one that it overlaps. No release date is known
+# for them, so the asof date of initialize() never leaves one out.
 _CRUISE_CK_DIRECTORY = 'Cassini/CK-cruise/'
 _CRUISE_CKS = (
     ('97288_98002rc.bc', '1997-10-15T00:01:15.375', '1998-01-02T00:56:56.743'),
@@ -166,7 +167,11 @@ class _Cassini:
             planets (list, optional): A list of planets to pass to
                 :meth:`~oops.Body.define_solar_system`. None or 0 means all.
             asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore.
+                None to ignore. The cruise C kernels of `_CRUISE_CKS` are the exception:
+                neither the table nor the SPICE database gives them a release date, so
+                they are loaded whatever the date. The gapfill CKs are chosen by the date
+                too, but the SPICE database gives them no release date, so when none of
+                them was released by the date, every one is loaded, as without a date.
             mst_pck (bool, optional): True to include MST PCKs, which update the rotation
                 models for some of the small moons.
             irregulars (bool, optional): True to include the irregular satellites; False
@@ -226,7 +231,7 @@ class _Cassini:
 
         # Load extra kernels if necessary
         if gapfill and ck not in ('PREDICTED', 'NONE'):
-            _ = spicedb.furnish_ck(-82, name='CAS-CK-GAPFILL')
+            _furnish_gapfill_cks(asof)
 
         spicedb.close_db()
 
@@ -642,6 +647,25 @@ def _cruise_kernels():
                                 start, stop, None, _CASSINI_SCLK, _CRUISE_CK_PRIORITY,
                                 None])
             for (name, start, stop) in _CRUISE_CKS]
+
+
+def _furnish_gapfill_cks(asof):
+    """Furnish the gapfill C kernels, CAS-CK-GAPFILL, released by a date.
+
+    The SPICE database gives every gapfill kernel a NULL release date, which no date
+    selects, and spicedb.furnish_ck() raises ValueError rather than relaxing the date
+    when the date selects nothing. Every gapfill kernel is then furnished, as without a
+    date, as spicedb itself does for the kernel types whose selection it relaxes.
+
+    Parameters:
+        asof (str | None): Furnish only the kernels released by this date; None for all.
+    """
+
+    try:
+        spicedb.furnish_ck(-82, name='CAS-CK-GAPFILL', asof=asof)
+    except ValueError:
+        # Without a date, this raises the same error again
+        spicedb.furnish_ck(-82, name='CAS-CK-GAPFILL')
 
 
 def _tdb_from_sclk(count):
