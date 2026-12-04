@@ -30,78 +30,86 @@
 
 `rms-host-cassini` is the Cassini mission host for
 [OOPS](https://github.com/SETI/rms-oops), the Object-Oriented Python SPICE toolkit for
-observation geometry. It turns Cassini ISS, UVIS, and VIMS data products into OOPS
-`Observation` objects, with the frames, fields of view, timing, targets, and light sources
-that each instrument requires. It is a product of the
+observation geometry. It reads the data products of three instruments of the Cassini
+orbiter, as the Planetary Data System (PDS) archives them: the images of the Imaging
+Science Subsystem (ISS), the products of the Ultraviolet Imaging Spectrograph (UVIS),
+and the cubes of the Visual and Infrared Mapping Spectrometer (VIMS). It turns each one
+into OOPS observations: the data, together with the time, field of view, pointing,
+target, and light source that OOPS needs to compute the geometry. It is a product of the
 [PDS Ring-Moon Systems Node](https://pds-rings.seti.org).
+
+# Features
+
+- **One host per instrument**: `CassiniISS` makes a `Snapshot` of an ISS image,
+  `CassiniUVIS` makes an observation of a UVIS product, or one for each window of a cube
+  with several windows, and `CassiniVIMS` makes a pair of observations of a VIMS cube,
+  one for each channel, VIS and IR.
+- **Either file of a product**: an ISS image can be opened from its VICAR file or from
+  its PDS3 label, and a VIMS cube from the cube file or from its PDS3 label.
+- **Metadata from both labels**: when an ISS label is read together with its image file,
+  the values in the label and in the VICAR header are merged under the PDS3 names, with
+  one fixed choice for each value on which they disagree. Every time that a label gives
+  is UTC text in one form, such as `2005-01-16T13:01:59.864Z`.
+- **Every current label**: the known defects of the archive's labels are corrected
+  before the labels are parsed.
+- **Whole volumes at once**: a metadata index, with its supplemental index for UVIS and
+  VIMS, gives the observations of every product, without opening the products.
+- **Kernels as they are needed**: the spacecraft ephemerides and C kernels are loaded a
+  month of the mission at a time, the C kernels of the cruise included.
+- **Targets and light sources**: target names that SPICE does not know are repaired, ISS
+  and VIMS observations of the rings target the ring plane, and an observation of a
+  star has that star as its light source.
 
 # Installation
 
-The `host_cassini` module is available via the `rms-host-cassini` package on PyPI and can
-be installed with:
+`rms-host-cassini` needs Python 3.11 or later. Install it from PyPI with:
 
 ```sh
 pip install rms-host-cassini
 ```
 
-Geometry calculations need a SPICE kernel database, located through `spicedb` by the
-`SPICE_PATH` environment variable (or `$OOPS_RESOURCES/SPICE`) and `SPICE_SQLITE_DB_NAME`.
-It must contain the kernel sets `CAS-SPK-*`, `CAS-CK-*`, and `CAS-CK-GAPFILL`. The C kernels
-of the cruise, which the database does not list, are read from `Cassini/CK-cruise/` in the
-same SPICE directory.
+The hosts also need the Cassini SPICE kernels. The
+[setup chapter](https://rms-host-cassini.readthedocs.io/en/latest/user_guide/user_guide_setup.html)
+of the user guide describes the kernels and the environment variables that locate them.
 
-# Getting Started
+# Quick Start
 
-Importing `host_cassini.oops` registers the Cassini hosts with `oops.Host`, which can
-then identify and read any supported Cassini file:
+Importing `host_cassini.oops` registers the hosts with `oops.Host`, which can then open
+any supported Cassini file:
 
 ```python
 import oops
 import host_cassini.oops
 
-obs = oops.Host.from_file('N1454725799_1.IMG')
+obs = oops.Host.from_file('COISS_2001/data/1454725799_1455008789/N1454725799_1.IMG')
 ```
 
-Each instrument also has its own host class:
+Each host class can also be used directly, for one product or for every product in a
+volume:
 
 ```python
 from host_cassini import CassiniISS, CassiniUVIS, CassiniVIMS
 
-snapshot = CassiniISS.from_file('N1454725799_1.IMG')
-(vis, ir) = CassiniVIMS.from_file('v1484505000_1.qub')
-ir = CassiniVIMS.from_file('v1484505000_1.qub', select='IR')
+snapshot = CassiniISS.from_file('COISS_2001/data/1454725799_1455008789/N1454725799_1.LBL')
+obs = CassiniUVIS.from_file('COUVIS_0010/DATA/D2005_001/EUV2005_001_00_35.LBL')
+(vis, ir) = CassiniVIMS.from_file(
+    'COVIMS_0010/data/2006002T160435_2006011T064942/v1514910706_1.qub')
+ir = CassiniVIMS.from_file(
+    'COVIMS_0010/data/2006002T160435_2006011T064942/v1514910706_1.qub', select='IR')
+snapshots = list(CassiniISS.from_index(
+    'metadata/COISS_2xxx/COISS_2001/COISS_2001_index.lbl'))
 ```
 
-# Features
+Replace each path with the location of the file in your copy of the archive, or with
+its URL. `from_index` returns an iterator, which builds each row's observations when the
+loop reaches it; `list()` builds them all at once. A UVIS or VIMS index also needs the
+supplemental index beside it.
 
-The hosts are:
+# Documentation
 
-- `CassiniISS`: The Imaging Science Subsystem narrow- and wide-angle cameras. An image file
-  or its detached PDS3 label becomes a `Snapshot`.
-- `CassiniUVIS`: The Ultraviolet Imaging Spectrograph. A product label becomes one
-  observation, or one for each window of a QUBE with several windows.
-- `CassiniVIMS`: The Visual and Infrared Mapping Spectrometer. A cube or its label becomes a
-  pair of observations, one for each channel (None for an inactive channel), and
-  `select='VIS'` or `select='IR'` returns just one.
-
-Each host also reads the metadata index of its instrument, with `from_index()`, which
-returns an iterator over the observations of the index rows. Wrap it in `list()` to count
-or index them.
-
-The metadata of each observation is in its `dict` subfield, without the values that a label
-gives for "no value", such as "UNK" or "N/A". The parsed labels themselves are in
-`label_dict` and, for an image file read, `header_dict`. Every time that a label or an image
-file gives is text in one form in all three: the date and time of day in UTC, to the
-millisecond, with a final "Z", such as "2005-01-16T13:01:59.864Z"; a date given without a
-time of day is the date alone, such as "2017-12-21". For an observation from an index,
-`dict` holds the index row, whose START_TIME and STOP_TIME are in the same form.
-
-SPICE kernels are loaded only as needed, a month of the mission at a time. A target named
-in the label is repaired where the label is known to be wrong, and an observation of a
-star uses that star as its light source.
-
-Details are available in the
-[module documentation](https://rms-host-cassini.readthedocs.io/en/latest/module.html).
+The [documentation](https://rms-host-cassini.readthedocs.io) holds the user guide and
+the API reference. To build it locally, run `make html` in the `docs` directory after
+installing the package with its `docs` extra.
 
 # Contributing
 
