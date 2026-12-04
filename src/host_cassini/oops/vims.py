@@ -394,10 +394,12 @@ class CassiniVIMS(oops.Host):
             WrongHostError: If the file is not a Cassini VIMS file.
         """
 
+        # The options are checked first, so that an invalid call leaves the host
+        # uninitialized and a later explicit initialize() still takes effect
+        pds3_options = _pds3_options_with_defaults(pds3_options)
+
         CassiniVIMS.initialize()  # define everything the first time through; use
                                   # defaults unless initialize() was called explicitly.
-
-        pds3_options = _pds3_options_with_defaults(pds3_options)
 
         # Define the overrides
         overrides = {
@@ -570,18 +572,19 @@ class CassiniVIMS(oops.Host):
         # keyword of from_index in oops and in every host, and the built-in is not
         # used here.
 
-        CassiniVIMS.initialize()
-
+        # The arguments are checked first, so that an invalid call leaves the host
+        # uninitialized and a later explicit initialize() still takes effect
         if supplement is None and row_dicts is None:
             raise HostIndexError(f'Cassini VIMS index needs its supplemental index: '
                                  f'{filepath}')
+        pds3_options = _pds3_options_with_defaults(pds3_options)
+
+        CassiniVIMS.initialize()
 
         # Every column that the two tables share, other than the file keys, gives the same
         # value in both, so the default check of a pair holds for every VIMS index
         rows = CassiniVIMS._index_rows(filepath, supplement=supplement, label=label,
-                                       row_dicts=row_dicts,
-                                       pds3_options=_pds3_options_with_defaults(
-                                           pds3_options),
+                                       row_dicts=row_dicts, pds3_options=pds3_options,
                                        filter=filter)
 
         overrides = {

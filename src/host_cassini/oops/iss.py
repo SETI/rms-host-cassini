@@ -512,11 +512,13 @@ class CassiniISS(oops.Host):
                 that is not a VICAR file. The message names the file.
         """
 
-        CassiniISS.initialize()  # define everything the first time through; use defaults
-                                 # unless initialize() was called explicitly.
-
+        # The arguments are checked first, so that an invalid call leaves the host
+        # uninitialized and a later explicit initialize() still takes effect
         _check_fast_distortion(fast_distortion)
         pds3_options = _pds3_options_with_defaults(pds3_options)
+
+        CassiniISS.initialize()  # define everything the first time through; use defaults
+                                 # unless initialize() was called explicitly.
 
         overrides = {
             'target'      : target,
@@ -674,16 +676,18 @@ class CassiniISS(oops.Host):
         # keyword of from_index in oops and in every host, and the built-in is not
         # used here.
 
+        # The arguments are checked first, so that an invalid call leaves the host
+        # uninitialized and a later explicit initialize() still takes effect
+        _check_fast_distortion(fast_distortion)
+        pds3_options = _pds3_options_with_defaults(pds3_options)
+
         CassiniISS.initialize()
 
-        _check_fast_distortion(fast_distortion)
         rows = CassiniISS._index_rows(filepath, supplement=supplement,
                                       require_supplement=(supplement is not
                                                           oops.Host.SUPPLEMENT),
                                       label=label, row_dicts=row_dicts,
-                                      pds3_options=_pds3_options_with_defaults(
-                                          pds3_options),
-                                      filter=filter)
+                                      pds3_options=pds3_options, filter=filter)
 
         overrides = {
             'target'      : target,

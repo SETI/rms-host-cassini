@@ -896,8 +896,8 @@ def test_from_file_rejects_a_file_that_is_not_vicar() -> None:
 ##########################################################################################
 
 
-# Each argument is checked when the method is called, before the missing file is read
-@uses_iss_file
+# Each argument is checked when the method is called, before the missing file is read and
+# before the host is initialized
 @pytest.mark.parametrize('method', ['from_file', 'from_index'])
 @pytest.mark.parametrize(('kwargs', 'message'), [
     ({'fast_distortion': 'yes'},
@@ -909,6 +909,7 @@ def test_invalid_argument_before_any_file_is_read(tmp_path: pathlib.Path, method
                                                   message: str) -> None:
     with pytest.raises(oops.OopsValueError, match=re.escape(message)):
         getattr(CassiniISS, method)(tmp_path / 'missing.lbl', **kwargs)
+    assert not CassiniISS._initialized
 
 
 @uses_iss_file

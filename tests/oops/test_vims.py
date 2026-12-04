@@ -546,6 +546,7 @@ def test_from_index_requires_supplement() -> None:
                        match=re.escape('Cassini VIMS index needs its supplemental index: '
                                        'INDEX.LBL')):
         CassiniVIMS.from_index('INDEX.LBL', supplement=None)
+    assert not CassiniVIMS._initialized
 
 
 @pytest.mark.parametrize(('key', 'expected'), [
@@ -1001,12 +1002,14 @@ def test_rejects_unknown_keywords(tmp_path: pathlib.Path) -> None:
         CassiniVIMS.from_file(write_pds3_cube(tmp_path), enclose=True)
 
 
-# The options are checked when the method is called, before the missing file is read
+# The options are checked when the method is called, before the missing file is read and
+# before the host is initialized
 @pytest.mark.parametrize('method', ['from_file', 'from_index'])
 def test_invalid_pds3_options_before_any_file_is_read(tmp_path: pathlib.Path,
                                                       method: str) -> None:
     with pytest.raises(oops.OopsValueError, match='invalid pds3_options: other'):
         getattr(CassiniVIMS, method)(tmp_path / 'missing.lbl', pds3_options={'other': 1})
+    assert not CassiniVIMS._initialized
 
 
 def test_clock_seconds_read_the_fraction_as_a_decimal(

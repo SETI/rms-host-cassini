@@ -605,12 +605,14 @@ def test_rejects_unknown_keywords(tmp_path: pathlib.Path) -> None:
         CassiniUVIS.from_file(write_qube(tmp_path), fast=True)
 
 
-# The options are checked when the method is called, before the missing file is read
+# The options are checked when the method is called, before the missing file is read and
+# before the host is initialized
 @pytest.mark.parametrize('method', ['from_file', 'from_index'])
 def test_invalid_pds3_options_before_any_file_is_read(tmp_path: pathlib.Path,
                                                       method: str) -> None:
     with pytest.raises(oops.OopsValueError, match='invalid pds3_options: other'):
         getattr(CassiniUVIS, method)(tmp_path / 'missing.lbl', pds3_options={'other': 1})
+    assert not CassiniUVIS._initialized
 
 
 def test_correct_label_text() -> None:
@@ -758,6 +760,7 @@ def test_from_index_needs_its_supplement(tmp_path: pathlib.Path) -> None:
                        match=re.escape('Cassini UVIS index needs its supplemental '
                                        f'index: {path}')):
         CassiniUVIS.from_index(path, supplement=None)
+    assert not CassiniUVIS._initialized
 
 
 def test_from_index_missing_supplement(tmp_path: pathlib.Path) -> None:
