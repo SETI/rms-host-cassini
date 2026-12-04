@@ -590,11 +590,12 @@ def test_label_from_index_row_uses_exposure_columns() -> None:
 def test_from_index_uses_backplane_sclk() -> None:
     row = index_row(INSTRUMENT_MODE_ID='POINT', SWATH_WIDTH=1, SWATH_LENGTH=1,
                     VIS_POWER_STATE_FLAG='OFF', CORE_SAMPLES=1, CORE_BANDS=256,
-                    CORE_LINES=24, BACKPLANE_SCLK_START_COUNT='1294638282.666')
+                    CORE_LINES=24, BACKPLANE_SCLK_START_COUNT='1294638282.6664')
     [(_, ir)] = CassiniVIMS.from_index('INDEX.LBL', row_dicts=[row])
     assert ir.cadence.shape == (24,)
-    # The start goes through a START_TIME written to the millisecond
-    assert ir.time[0] == pytest.approx(1294638282.666, rel=0., abs=1.e-3)
+    # The fake clock kernel reads a count as seconds TDB, here to a fraction of a
+    # millisecond, which the start keeps
+    assert ir.time[0] == approx_time(1294638282.6664)
 
 
 def test_from_index_blank_backplane_sclk_uses_start_time() -> None:
@@ -607,7 +608,7 @@ def test_label_from_index_row_backplane_start_time() -> None:
     # The fake clock kernel reads a count as seconds TDB
     row = index_row(BACKPLANE_SCLK_START_COUNT='1294638282.666')
     label = CassiniVIMS._label_from_index_row(row)
-    assert label['START_TIME'] == '2041-01-09T17:43:33.482'
+    assert label['START_TIME'] == 1294638282.666
 
 
 def test_from_index_gives_the_tables_times() -> None:

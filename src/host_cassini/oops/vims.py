@@ -670,7 +670,8 @@ class CassiniVIMS(oops.Host):
             are built from the index's separate IR_ and VIS_ columns, with the
             EXPOSURE_DURATION columns of the supplemental index preferred when present;
             a channel whose recorded exposure is zero or negative is marked off. The
-            time of a nonblank BACKPLANE_SCLK_START_COUNT replaces START_TIME.
+            time of a nonblank BACKPLANE_SCLK_START_COUNT, in seconds TDB at its full
+            precision, replaces START_TIME.
         """
 
         label = dict(row_dict)
@@ -708,8 +709,7 @@ class CassiniVIMS(oops.Host):
         # supplemental index that has this column; it is more accurate than START_TIME
         sclk = row_dict.get('BACKPLANE_SCLK_START_COUNT', '').strip()
         if sclk:
-            tdb = _tdb_from_sclk(sclk)
-            label['START_TIME'] = julian.iso_from_tai(julian.tai_from_tdb(tdb), digits=3)
+            label['START_TIME'] = _tdb_from_sclk(sclk)
 
         # The index sometimes records a -999 placeholder for the exposure of a channel
         # that is on; only the cube's label holds the real value. Without an exposure the
@@ -727,7 +727,8 @@ class CassiniVIMS(oops.Host):
 
         Parameters:
             label (dict): The label, as returned by :meth:`_standard_label` or
-                :meth:`_label_from_index_row`.
+                :meth:`_label_from_index_row`. Its START_TIME is text, or seconds TDB
+                where the backplane clock of an index row gives it.
             image_path (str | FCPath): The cube, an FCPath for a file and the relative
                 path that the index gives for a row.
             label_path (FCPath | None): The detached PDS3 label that was read; None if
@@ -748,8 +749,11 @@ class CassiniVIMS(oops.Host):
         filepath = image_path   # named in errors
         qube_dict = label['SPECTRAL_QUBE']
 
-        # Load any needed SPICE kernels
-        tstart = julian.tdb_from_iso(label['START_TIME'])
+        # Load any needed SPICE kernels. The start that the backplane clock gives an index
+        # row is in seconds TDB already
+        tstart = label['START_TIME']
+        if isinstance(tstart, str):
+            tstart = julian.tdb_from_iso(tstart)
         tstop = julian.tdb_from_iso(label['STOP_TIME'])
         _Cassini.load_spks(tstart, tstop)
         using_cks =  overrides['frame'] is None
