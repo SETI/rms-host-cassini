@@ -631,6 +631,10 @@ class CassiniISS(oops.Host):
             WrongHostError: If `filepath` is not a Cassini ISS index file.
         """
 
+        # The keyword `filter` shadows the built-in on purpose: it is the public
+        # keyword of from_index in oops and in every host, and the built-in is not
+        # used here.
+
         CassiniISS.initialize()
 
         rows = CassiniISS._index_rows(filepath, supplement=supplement,

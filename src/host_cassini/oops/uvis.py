@@ -407,6 +407,10 @@ class CassiniUVIS(oops.Host):
             WrongHostError: If `filepath` is not a Cassini UVIS index file.
         """
 
+        # The keyword `filter` shadows the built-in on purpose: it is the public
+        # keyword of from_index in oops and in every host, and the built-in is not
+        # used here.
+
         CassiniUVIS.initialize()
 
         if supplement is None and row_dicts is None:
