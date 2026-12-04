@@ -1216,8 +1216,11 @@ class CassiniISS(oops.Host):
                 reconstructed C kernels of the Jupiter flyby and the cruise C kernels,
                 which the reconstructed kernels take precedence over where both cover a
                 time.
-            planets (list, optional): A list of planets to pass to
-                :meth:`~oops.Body.define_solar_system`. None or 0 means all.
+            planets (int | list[int] | tuple[int, ...], optional): The planets to
+                define, as for :meth:`~oops.Body.define_solar_system`. None or 0 means
+                all. Saturn (6) is always defined, because the spacecraft path is defined
+                from Saturn's, so a list without 6 gets 6 added; the list given is not
+                changed.
             asof (str, optional): Only use SPICE kernels that existed before this date;
                 None to ignore. The date also chooses the instrument kernel that the
                 fields of view come from. The cruise C kernels are the exception: they

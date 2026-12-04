@@ -113,7 +113,8 @@ class CassiniISS(Host):
         parallel: Observation | None = None
         ) -> Iterator[Snapshot | tuple[Snapshot, ...]]: ...
     @staticmethod
-    def initialize(*, ck: str = 'reconstructed', planets: list[Any] | None = None,
+    def initialize(*, ck: str = 'reconstructed',
+        planets: int | list[int] | tuple[int, ...] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 
@@ -151,7 +152,8 @@ class CassiniUVIS(Host):
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
         parallel: Observation | None = None) -> Iterator[Observation | ObsArray]: ...
     @staticmethod
-    def initialize(*, ck: str = 'reconstructed', planets: list[Any] | None = None,
+    def initialize(*, ck: str = 'reconstructed',
+        planets: int | list[int] | tuple[int, ...] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 
@@ -195,7 +197,8 @@ class CassiniVIMS(Host):
     def meshgrid_and_times(obs: Observation, *, oversample: float = 6,
         extend: float = 1.5) -> tuple[Meshgrid, Scalar]: ...
     @staticmethod
-    def initialize(*, ck: str = 'reconstructed', planets: list[Any] | None = None,
+    def initialize(*, ck: str = 'reconstructed',
+        planets: int | list[int] | tuple[int, ...] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 

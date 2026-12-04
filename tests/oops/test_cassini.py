@@ -249,6 +249,21 @@ def test_initialize_defines_the_solar_system(fake_spice: FakeSpice) -> None:
                                          'mst_pck': False, 'irregulars': False})]
 
 
+@pytest.mark.parametrize(('planets', 'passed'), [
+    ([5, 7], [5, 7, 6]), (5, [5, 6]), ([5, 6], [5, 6]), (None, None), (0, 0),
+], ids=['list-without-saturn', 'one-planet', 'list-with-saturn', 'none', 'zero'])
+def test_initialize_always_defines_saturn(fake_spice: FakeSpice, planets: Any,
+                                          passed: Any) -> None:
+    _Cassini.initialize(planets=planets)
+    assert fake_spice.solar_system[0][1]['planets'] == passed
+
+
+def test_initialize_leaves_the_callers_planets_unchanged() -> None:
+    planets = [5, 7]
+    _Cassini.initialize(planets=planets)
+    assert planets == [5, 7]
+
+
 def test_initialize_loads_leap_seconds(fake_spice: FakeSpice) -> None:
     _Cassini.initialize()
     assert fake_spice.leap_seconds == 1

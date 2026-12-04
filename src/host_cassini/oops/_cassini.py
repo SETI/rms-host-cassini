@@ -170,8 +170,11 @@ class _Cassini:
                 'predicted' (case-insensitive); 'none' to load no SP kernels
                 automatically, leaving their handling to the caller.
             gapfill (bool, optional): True to include gapfill CKs. False otherwise.
-            planets (list, optional): A list of planets to pass to
-                :meth:`~oops.Body.define_solar_system`. None or 0 means all.
+            planets (int | list[int] | tuple[int, ...], optional): The planets to
+                define, as for :meth:`~oops.Body.define_solar_system`. None or 0 means
+                all. Saturn (6) is always defined, because the spacecraft path is defined
+                from Saturn's, so a list without 6 gets 6 added; the list given is not
+                changed.
             asof (str, optional): Only use SPICE kernels that existed before this date;
                 None to ignore. The cruise C kernels of `_CRUISE_CKS` are the exception:
                 neither the table nor the SPICE database gives them a release date, so
@@ -189,6 +192,12 @@ class _Cassini:
 
         # Make sure the leap seconds have been loaded
         oops.spice.load_leap_seconds()
+
+        # The spacecraft path is defined from Saturn's, so Saturn is always defined
+        if planets:
+            planets = [planets] if isinstance(planets, int) else list(planets)
+            if 6 not in planets:
+                planets = [*planets, 6]
 
         # Define some important paths and frames
         Body.define_solar_system(_Cassini.START_TIME, _Cassini.STOP_TIME, asof=asof,
