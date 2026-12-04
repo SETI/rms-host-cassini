@@ -898,6 +898,14 @@ def test_meshgrid_and_times_rejects_other_instruments(image_pair: Observations) 
     with pytest.raises(WrongHostError, match='not a VIMS observation: ISS'):
         CassiniVIMS.meshgrid_and_times(obs)
 
+
+def test_meshgrid_and_times_rejects_unknown_sampling(image_pair: Observations) -> None:
+    obs = image_pair[0]
+    obs.insert_subfield('sampling', 'UNDER')
+    with pytest.raises(oops.OopsValueError,
+                       match='no meshgrid for a VIMS VIS observation in UNDER sampling'):
+        CassiniVIMS.meshgrid_and_times(obs)
+
 ##########################################################################################
 # File subfields, metadata, timing and failures
 ##########################################################################################
@@ -957,6 +965,14 @@ def test_rejects_another_hosts_label(tmp_path: pathlib.Path) -> None:
 def test_rejects_unknown_keywords(tmp_path: pathlib.Path) -> None:
     with pytest.raises(TypeError, match="unexpected keyword argument 'enclose'"):
         CassiniVIMS.from_file(write_pds3_cube(tmp_path), enclose=True)
+
+
+# The options are checked when the method is called, before the missing file is read
+@pytest.mark.parametrize('method', ['from_file', 'from_index'])
+def test_invalid_pds3_options_before_any_file_is_read(tmp_path: pathlib.Path,
+                                                      method: str) -> None:
+    with pytest.raises(oops.OopsValueError, match='invalid pds3_options: other'):
+        getattr(CassiniVIMS, method)(tmp_path / 'missing.lbl', pds3_options={'other': 1})
 
 
 def test_clock_seconds_read_the_fraction_as_a_decimal(

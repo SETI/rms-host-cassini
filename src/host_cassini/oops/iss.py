@@ -323,6 +323,21 @@ _LABEL_CORRECTIONS = (
 )
 
 
+def _check_fast_distortion(fast_distortion):
+    """Raise OopsValueError unless a value of `fast_distortion` is True, False or None.
+
+    Parameters:
+        fast_distortion (Any): The value given.
+
+    Raises:
+        OopsValueError: If `fast_distortion` is not True, False or None.
+    """
+
+    if not (fast_distortion is None or isinstance(fast_distortion, bool)):
+        raise oops.OopsValueError(f'invalid fast_distortion {fast_distortion!r}: it must '
+                                  'be True, False or None')
+
+
 class CassiniISS(oops.Host):
     """The Cassini ISS host: Snapshot constructors for NAC and WAC images."""
 
@@ -493,13 +508,18 @@ class CassiniISS(oops.Host):
                 label cannot be parsed or holds a value that cannot be converted, and
                 VicarHostError if the VICAR content of the image file cannot be read, as
                 for an image of more than one band. Each message names the file.
+            OopsValueError: Before any file is read, if `fast_distortion` is not True,
+                False or None, or if `pds3_options` names an option that the PDS3 label
+                parser does not accept or an invalid method.
             WrongHostError: If the file, or the VICAR header given, is not of a Cassini
-                ISS image.
+                ISS image; this includes a file whose name does not end in ".lbl" and
+                that is not a VICAR file. The message names the file.
         """
 
         CassiniISS.initialize()  # define everything the first time through; use defaults
                                  # unless initialize() was called explicitly.
 
+        _check_fast_distortion(fast_distortion)
         pds3_options = _pds3_options_with_defaults(pds3_options)
 
         overrides = {
@@ -653,6 +673,10 @@ class CassiniISS(oops.Host):
             HostIndexError: When called, if the label of the index or the supplement does
                 not describe a table that can be read; during the iteration, as the
                 reading of the rows finds that the supplement does not match the index.
+            OopsValueError: When called, if `fast_distortion` is not True, False or
+                None, if `pds3_options` names an option that the PDS3 label parser does
+                not accept or an invalid method, or if the parser cannot convert a value
+                in the label of the index or the supplement.
             PdsHostError: If the PDS3 label of the index or the supplement cannot be
                 parsed.
             WrongHostError: If `filepath` is not a Cassini ISS index file.
@@ -664,6 +688,7 @@ class CassiniISS(oops.Host):
 
         CassiniISS.initialize()
 
+        _check_fast_distortion(fast_distortion)
         rows = CassiniISS._index_rows(filepath, supplement=supplement,
                                       require_supplement=(supplement is not
                                                           oops.Host.SUPPLEMENT),
@@ -909,6 +934,8 @@ class CassiniISS(oops.Host):
                 and FCPath(fileinfo).suffix.lower() != '.lbl'):
             if isinstance(fileinfo, (VicarLabel, VicarImage)):
                 header = fileinfo
+            elif not VicarLabel.is_vicar_file(fileinfo):
+                raise oops.Host._no_host_error([CassiniISS], 'file', FCPath(fileinfo))
             elif astrometry:
                 header = VicarLabel(fileinfo, strict=False)
             else:

@@ -519,11 +519,21 @@ def test_no_kernels_reach_cspyce() -> None:
     (None, {'method': 'strict', 'sources': False}),
     ({}, {'method': 'strict', 'sources': False}),
     ({'method': 'fast', 'sources': True}, {'method': 'fast', 'sources': True}),
-    ({'other': 1}, {'other': 1, 'method': 'strict', 'sources': False}),
+    ({'expand': True}, {'expand': True, 'method': 'strict', 'sources': False}),
 ], ids=['none', 'empty', 'given', 'other-option'])
 def test_pds3_options_with_defaults(options: dict[str, Any] | None,
                                     expected: dict[str, Any]) -> None:
     assert _pds3_options_with_defaults(options) == expected
+
+
+@pytest.mark.parametrize(('options', 'message'), [
+    ({'other': 1, 'expand': True}, 'invalid pds3_options: other'),
+    ({'method': 'quick'}, "invalid PDS3 method in pds3_options: 'quick'"),
+], ids=['unknown-option', 'unknown-method'])
+def test_pds3_options_with_defaults_rejects_invalid_options(options: dict[str, Any],
+                                                            message: str) -> None:
+    with pytest.raises(OopsValueError, match=re.escape(message)):
+        _pds3_options_with_defaults(options)
 
 
 def test_pds3_options_with_defaults_copies_its_input() -> None:

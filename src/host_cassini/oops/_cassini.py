@@ -4,6 +4,7 @@
 
 import contextlib
 import datetime
+import inspect
 import re
 
 import numpy as np
@@ -11,11 +12,16 @@ import numpy as np
 import julian
 import spicedb
 import cspyce
+from pdsparser import Pds3Label
 from vicar     import VicarError
 
 import oops
 from oops.body import Body
 
+# The options that the PDS3 label parser accepts, and the parsing methods among which its
+# option "method" chooses
+_PDS3_OPTIONS = frozenset(inspect.signature(Pds3Label).parameters) - {'label'}
+_PDS3_METHODS = ('strict', 'loose', 'compound', 'fast')
 
 # The NAIF ID of the Cassini spacecraft clock
 _CASSINI_SCLK = -82
@@ -598,6 +604,10 @@ def _pds3_options_with_defaults(options):
     holds "=" over two lines in thousands of ISS labels. Specifying sources=False
     prevents the Host module from overriding with sources=True.
 
+    Each host calls this when it is called, before it reads a file, so that an invalid
+    option raises OopsValueError, as the oops host contract requires, and never the
+    PdsHostError of a label that cannot be parsed.
+
     Parameters:
         options (dict[str, Any] | None): The options given by the caller, if any; not
             modified.
@@ -605,10 +615,20 @@ def _pds3_options_with_defaults(options):
     Returns:
         dict[str, Any]: A copy of `options`, with method "strict" and sources False
         unless it gives others.
+
+    Raises:
+        OopsValueError: If `options` names an option that the PDS3 label parser does not
+            accept, or a method other than "strict", "loose", "compound" and "fast".
     """
 
     options = {} if options is None else options.copy()
+    unknown = sorted(set(options) - _PDS3_OPTIONS)
+    if unknown:
+        raise oops.OopsValueError(f'invalid pds3_options: {", ".join(unknown)}')
     options.setdefault('method', 'strict')
+    if options['method'] not in _PDS3_METHODS:
+        raise oops.OopsValueError(f'invalid PDS3 method in pds3_options: '
+                                  f'{options["method"]!r}')
     options.setdefault('sources', False)
     return options
 
@@ -747,7 +767,8 @@ def _read_label(host, fileinfo, *, astrometry, pds3_options):
         fileinfo (str | pathlib.Path | FCPath | Pds3Label): The path to the label, or the
             label already parsed, which is returned as it is.
         astrometry (bool): True if the observations are for astrometry only.
-        pds3_options (dict[str, Any]): The options for the PDS3 label parser.
+        pds3_options (dict[str, Any]): The options for the PDS3 label parser, already
+            checked by :func:`_pds3_options_with_defaults`.
 
     Returns:
         Pds3Label: The parsed label.

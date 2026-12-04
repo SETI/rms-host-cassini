@@ -579,6 +579,14 @@ def test_rejects_unknown_keywords(tmp_path: pathlib.Path) -> None:
         CassiniUVIS.from_file(write_qube(tmp_path), fast=True)
 
 
+# The options are checked when the method is called, before the missing file is read
+@pytest.mark.parametrize('method', ['from_file', 'from_index'])
+def test_invalid_pds3_options_before_any_file_is_read(tmp_path: pathlib.Path,
+                                                      method: str) -> None:
+    with pytest.raises(oops.OopsValueError, match='invalid pds3_options: other'):
+        getattr(CassiniUVIS, method)(tmp_path / 'missing.lbl', pds3_options={'other': 1})
+
+
 def test_correct_label_text() -> None:
     text = 'RIGHT_ASCENSION           = 182.089,\nDESCRIPTION = "a, b,"\n'
     assert CassiniUVIS._correct_label_text(text, FCPath('x.LBL')) == (

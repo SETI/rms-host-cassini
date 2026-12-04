@@ -18,14 +18,15 @@ The ``from_file`` method of every host raises:
     failure. The cases particular to each host are listed below.
 
 :exc:`~oops.host.PdsHostError`
-    The PDS3 label cannot be parsed, even after the corrections of its text; it holds a
-    value that the parser cannot convert, such as the date 2005-02-30; or
-    ``pds3_options`` holds an option that the parser does not accept. The message gives
-    the label.
+    The PDS3 label cannot be parsed, even after the corrections of its text, or it holds
+    a value that the parser cannot convert, such as the date 2005-02-30. The message
+    gives the label.
 
 :exc:`~oops.host.WrongHostError`
     The file is not a product of the host's instrument: the label or VICAR header of
-    another instrument, or, for UVIS and VIMS, a file that holds no PDS3 label.
+    another instrument; for ISS, a file whose name does not end in ``.lbl`` and that is
+    not a VICAR file; or, for UVIS and VIMS, a file that holds no PDS3 label. The message
+    gives the file.
 
 :exc:`FileNotFoundError`
     The file does not exist, or the data file that a PDS3 label points to does not
@@ -35,9 +36,11 @@ The ``from_file`` method of every host raises:
     ``select`` is an index out of range.
 
 :exc:`~oops.OopsValueError`
-    ``select`` is a name that the host does not give its observations, or the
+    ``select`` is a name that the host does not give its observations; the
     ``timeshift``, ``tracker``, or ``parallel`` override is invalid, as when ``tracker``
-    and ``parallel`` are both given.
+    and ``parallel`` are both given; or ``pds3_options`` gives an option that the parser
+    does not accept, or a parsing method other than ``strict``, ``loose``,
+    ``compound``, and ``fast``. The options are checked before any file is read.
 
 :exc:`~oops.OopsTypeError`
     ``select``, or an item of a tuple, is not an int, slice, or string.
@@ -64,12 +67,14 @@ ISS
 
 :exc:`~oops.host.HostFormatError` is also raised when the image file ends before its
 array; when the array does not have the lines and samples that the label's ``IMAGE``
-object gives; when ``INSTRUMENT_MODE_ID`` is not ``FULL``, ``SUM2``, or ``SUM4``; and
-when ``fast_distortion`` is not True, False, or None.
+object gives; and when ``INSTRUMENT_MODE_ID`` is not ``FULL``, ``SUM2``, or ``SUM4``.
 
-:exc:`~oops.host.VicarHostError` is raised when the VICAR content of a file cannot be
-read: a file whose name does not end in ``.lbl`` is not a VICAR file, its header cannot
-be parsed, or its image has more than one band. The message gives the file.
+:exc:`~oops.host.VicarHostError` is raised when the VICAR content of a VICAR file cannot
+be read: its header cannot be parsed, or its image has more than one band. The message
+gives the file.
+
+:exc:`~oops.OopsValueError` is also raised, before any file is read, when
+``fast_distortion`` is not True, False, or None.
 
 UVIS
 ----
@@ -124,8 +129,10 @@ The ``from_index`` method of every host raises these when it is called:
     The file is not an index of the host's instrument.
 
 :exc:`~oops.OopsValueError`
-    ``pds3_options`` holds an option that the parser does not accept, or the parser
-    cannot convert a value in the index's label.
+    ``pds3_options`` gives an option that the parser does not accept or an invalid
+    parsing method, as for ``from_file``; for ISS, ``fast_distortion`` is not True,
+    False, or None; or the parser cannot convert a value in the label of the index or
+    of the supplement.
 
 :exc:`TypeError`
     A keyword argument is not one that the method accepts.

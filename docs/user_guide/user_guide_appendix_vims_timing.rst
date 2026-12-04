@@ -95,4 +95,5 @@ along the samples for the IR channel in the ``HI-RES`` and ``UNDER`` modes, 3 al
 axis for the VIS channel in the ``HI-RES`` mode, and 1 otherwise. ``extend``, 1.5 by
 default, extends the meshgrid beyond each edge of the field of view by that many steps.
 The method raises :exc:`~oops.host.WrongHostError` for an observation that is not of
-VIMS.
+VIMS, and :exc:`~oops.OopsValueError` for a VIS observation in the ``UNDER`` mode, or
+any other channel and mode not listed here, whose pixel size it does not know.

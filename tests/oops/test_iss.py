@@ -864,9 +864,31 @@ def test_from_file_rejects_another_hosts_image(tmp_path: pathlib.Path) -> None:
     with pytest.raises(oops.host.WrongHostError, match='not a Cassini ISS VICAR file'):
         CassiniISS.from_file(path, astrometry=True)
 
+@uses_iss_file
+def test_from_file_rejects_a_file_that_is_not_vicar() -> None:
+    path = TEST_FILES / 'FUV2017_001_03_49_edited.DAT'
+    with pytest.raises(oops.host.WrongHostError,
+                       match=re.escape(f'not a Cassini ISS file: {FCPath(path)}')):
+        CassiniISS.from_file(path, astrometry=True)
+
 ##########################################################################################
 # Failures to read or interpret a file
 ##########################################################################################
+
+
+# Each argument is checked when the method is called, before the missing file is read
+@uses_iss_file
+@pytest.mark.parametrize('method', ['from_file', 'from_index'])
+@pytest.mark.parametrize(('kwargs', 'message'), [
+    ({'fast_distortion': 'yes'},
+     "invalid fast_distortion 'yes': it must be True, False or None"),
+    ({'pds3_options': {'other': 1}}, 'invalid pds3_options: other'),
+], ids=['fast-distortion', 'pds3-options'])
+def test_invalid_argument_before_any_file_is_read(tmp_path: pathlib.Path, method: str,
+                                                  kwargs: dict[str, Any],
+                                                  message: str) -> None:
+    with pytest.raises(oops.OopsValueError, match=re.escape(message)):
+        getattr(CassiniISS, method)(tmp_path / 'missing.lbl', **kwargs)
 
 
 @uses_iss_file

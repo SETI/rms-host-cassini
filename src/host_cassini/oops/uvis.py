@@ -259,7 +259,9 @@ class CassiniUVIS(oops.Host):
                 that cannot be converted. Each message names the file.
             OopsIndexError: If an index in `select` is out of range.
             OopsTypeError: If `select` has an invalid type.
-            OopsValueError: If `select` is a string.
+            OopsValueError: If `select` is a string; before any file is read, if
+                `pds3_options` names an option that the PDS3 label parser does not accept
+                or an invalid method.
             WrongHostError: If the file is not the label of a Cassini UVIS product.
         """
 
@@ -417,6 +419,9 @@ class CassiniUVIS(oops.Host):
                 not given, or if the label of the index or the supplement does not
                 describe a table that can be read; during the iteration, as the reading
                 of the rows finds that the supplement does not list the index's products.
+            OopsValueError: When called, if `pds3_options` names an option that the PDS3
+                label parser does not accept or an invalid method, or if the parser
+                cannot convert a value in the label of the index or the supplement.
             PdsHostError: If the PDS3 label of the index or the supplement cannot be
                 parsed.
             WrongHostError: If `filepath` is not a Cassini UVIS index file.
