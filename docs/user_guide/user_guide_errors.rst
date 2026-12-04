@@ -18,8 +18,7 @@ The ``from_file`` method of every host raises:
     failure. The cases particular to each host are listed below.
 
 :exc:`~oops.host.PdsHostError`
-    The PDS3 label cannot be parsed, even after the corrections of its text, or it holds
-    a value that the parser cannot convert, such as the date 2005-02-30. The message
+    The PDS3 label cannot be parsed, even after the corrections of its text. The message
     gives the label.
 
 :exc:`~oops.host.WrongHostError`
@@ -40,7 +39,9 @@ The ``from_file`` method of every host raises:
     ``timeshift``, ``tracker``, or ``parallel`` override is invalid, as when ``tracker``
     and ``parallel`` are both given; or ``pds3_options`` gives an option that the parser
     does not accept, or a parsing method other than ``strict``, ``loose``,
-    ``compound``, and ``fast``. The options are checked before any file is read.
+    ``compound``, and ``fast``. The options are checked before any file is read. A PDS3
+    label also raises this error if it holds a value that the parser cannot convert, such
+    as the date 2005-02-30.
 
 :exc:`~oops.OopsTypeError`
     ``select``, or an item of a tuple, is not an int, slice, or string.

@@ -15,7 +15,7 @@ import oops
 from oops.host import HostFormatError, HostIndexError
 from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors, _iso_row_times,
                        _iso_times, _metadata_subfields, _pds3_options_with_defaults,
-                       _read_label, _without_nulls)
+                       _without_nulls)
 
 __all__ = ['CassiniUVIS']
 
@@ -259,13 +259,14 @@ class CassiniUVIS(oops.Host):
                 interpreted: if the label lacks an item that the observation needs, gives
                 an invalid one or describes an unsupported option, or if the data file
                 does not hold the number of values that the label gives. Subclass
-                PdsHostError is raised if the label cannot be parsed or holds a value
-                that cannot be converted. Each message names the file.
+                PdsHostError is raised if the label cannot be parsed. Each message names
+                the file.
             OopsIndexError: If an index in `select` is out of range.
             OopsTypeError: If `select` has an invalid type.
             OopsValueError: If `select` is a string; before any file is read, if
                 `pds3_options` names an option that the PDS3 label parser does not accept
-                or an invalid method.
+                or an invalid method; if the parser cannot convert a value in the label,
+                such as the date 2005-02-30.
             WrongHostError: If the file is not the label of a Cassini UVIS product.
         """
 
@@ -290,8 +291,9 @@ class CassiniUVIS(oops.Host):
 
         given = fileinfo.filepath if isinstance(fileinfo, Pds3Label) else fileinfo
         with _file_errors(given):
-            fileinfo = _read_label(CassiniUVIS, fileinfo, astrometry=astrometry,
-                                   pds3_options=pds3_options)
+            fileinfo = CassiniUVIS._read_fileinfo(fileinfo, formats='P',
+                                                  astrometry=astrometry,
+                                                  pds3_options=pds3_options)
             label_path = FCPath(fileinfo.filepath)
             label = _iso_times(fileinfo.as_dict())
             key = next((key for key in _PRODUCT_OBJECTS if key in label), 'SPECTRUM')

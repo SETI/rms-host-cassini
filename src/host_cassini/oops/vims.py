@@ -23,7 +23,7 @@ import oops
 from oops.host import HostFormatError, HostIndexError, WrongHostError
 from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
                        _fix_cassini_ring_target, _iso_row_times, _iso_times,
-                       _metadata_subfields, _pds3_options_with_defaults, _read_label,
+                       _metadata_subfields, _pds3_options_with_defaults,
                        _tdb_from_sclk, _without_nulls)
 
 __all__ = ['CassiniVIMS']
@@ -390,10 +390,10 @@ class CassiniVIMS(oops.Host):
                 the label lacks an item that the observation needs, gives an invalid one
                 or describes an unsupported option, or if the cube ends before the array
                 that its label describes. Subclass PdsHostError is raised if the label
-                cannot be parsed or holds a value that cannot be converted. Each message
-                names the file.
+                cannot be parsed. Each message names the file.
             OopsValueError: Before any file is read, if `pds3_options` names an option
-                that the PDS3 label parser does not accept or an invalid method.
+                that the PDS3 label parser does not accept or an invalid method; if the
+                parser cannot convert a value in the label, such as the date 2005-02-30.
             WrongHostError: If the file is not a Cassini VIMS file.
         """
 
@@ -419,8 +419,9 @@ class CassiniVIMS(oops.Host):
 
         given = fileinfo.filepath if isinstance(fileinfo, Pds3Label) else fileinfo
         with _file_errors(given):
-            fileinfo = _read_label(CassiniVIMS, fileinfo, astrometry=astrometry,
-                                   pds3_options=pds3_options)
+            fileinfo = CassiniVIMS._read_fileinfo(fileinfo, formats='P',
+                                                  astrometry=astrometry,
+                                                  pds3_options=pds3_options)
 
             # A detached label names its cube; a cube holds its own label. The cube's
             # label holds most items inside its QUBE object, which the standard form

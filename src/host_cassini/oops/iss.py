@@ -14,7 +14,7 @@ from vicar     import VicarImage, VicarLabel
 import oops
 from ._cassini import (_Cassini, _POINTING_SUBFIELDS, _file_errors,
                        _fix_cassini_ring_target, _iso_row_times, _iso_times,
-                       _pds3_options_with_defaults, _read_label, _sclk_from_tdb,
+                       _pds3_options_with_defaults, _sclk_from_tdb,
                        _tdb_from_sclk, _without_nulls)
 
 __all__ = ['CassiniISS']
@@ -505,12 +505,14 @@ class CassiniISS(oops.Host):
                 interpreted: if it lacks an item that the observation needs or gives an
                 invalid one, if the image file ends before its array, or if the array is
                 not the size that the label gives. Subclass PdsHostError is raised if the
-                label cannot be parsed or holds a value that cannot be converted, and
-                VicarHostError if the VICAR content of the image file cannot be read, as
-                for an image of more than one band. Each message names the file.
+                label cannot be parsed, and VicarHostError if the VICAR content of the
+                image file cannot be read, as for an image of more than one band. Each
+                message names the file.
             OopsValueError: Before any file is read, if `fast_distortion` is not True,
-                False or None, or if `pds3_options` names an option that the PDS3 label
-                parser does not accept or an invalid method.
+                False or None, if `pds3_options` names an option that the PDS3 label
+                parser does not accept or an invalid method, or, when a PDS3 label is
+                read, if the parser cannot convert a value in it, such as the date
+                2005-02-30.
             WrongHostError: If the file, or the VICAR header given, is not of a Cassini
                 ISS image; this includes a file whose name does not end in ".lbl" and
                 that is not a VICAR file. The message names the file.
@@ -949,8 +951,8 @@ class CassiniISS(oops.Host):
                 header = VicarImage(image_path, strict=False)
             return (None, header, header.data_2d, image_path)
 
-        label = _read_label(CassiniISS, fileinfo, astrometry=astrometry,
-                            pds3_options=pds3_options)
+        label = CassiniISS._read_fileinfo(fileinfo, formats='P', astrometry=astrometry,
+                                          pds3_options=pds3_options)
         image_path = FCPath(label.filepath).parent / label['^IMAGE']
         if astrometry:
             return (label, None, None, image_path)

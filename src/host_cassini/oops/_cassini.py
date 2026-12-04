@@ -768,34 +768,6 @@ def _file_errors(filepath):
                                         ) from err
 
 
-def _read_label(host, fileinfo, *, astrometry, pds3_options):
-    """The parsed PDS3 label of a Cassini product, read by its host.
-
-    Parameters:
-        host (type): The host class, whose correction of label text is applied.
-        fileinfo (str | pathlib.Path | FCPath | Pds3Label): The path to the label, or the
-            label already parsed, which is returned as it is.
-        astrometry (bool): True if the observations are for astrometry only.
-        pds3_options (dict[str, Any]): The options for the PDS3 label parser, already
-            checked by :func:`_pds3_options_with_defaults`.
-
-    Returns:
-        Pds3Label: The parsed label.
-
-    Raises:
-        PdsHostError: If the label cannot be parsed with the options given, or holds a
-            value that cannot be converted, such as the date 2005-02-30. The message
-            names the label.
-    """
-
-    try:
-        return host._read_fileinfo(fileinfo, formats='P', astrometry=astrometry,
-                                   pds3_options=pds3_options)
-    except oops.OopsValueError as err:
-        raise oops.host.PdsHostError(f'cannot parse the PDS3 label {fileinfo}: {err}'
-                                     ) from err
-
-
 def _is_spice_error(err):
     """True if an exception is an error that SPICE reported through cspyce.
 
