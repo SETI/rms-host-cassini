@@ -839,6 +839,21 @@ def test_detection_in_row(row: dict[str, str], expected: bool) -> None:
     assert CassiniVIMS._detect_in_row(row) is expected
 
 
+@pytest.mark.parametrize(('detector', 'label'), [
+    ('_detect_in_pds3', {'INSTRUMENT_HOST_NAME': {'AAA', 'BBB'},
+                         'INSTRUMENT_ID': 'VIMS'}),
+    ('_detect_in_pds3', {'INSTRUMENT_HOST_NAME': 'CASSINI ORBITER',
+                         'INSTRUMENT_ID': {'AAA', 'BBB'}}),
+    ('_detect_in_pds3', {'QUBE': {'AAA', 'BBB'}}),
+    ('_detect_in_row', {'VOLUME_ID': {'AAA', 'BBB'}}),
+], ids=['pds3-host', 'pds3-instrument', 'pds3-qube', 'row-volume'])
+def test_a_detector_declines_a_label_that_gives_a_set(detector: str,
+                                                      label: dict[str, Any]) -> None:
+    """Another mission's label may give a set where this host expects a string."""
+
+    assert getattr(CassiniVIMS, detector)(label) is False
+
+
 @pytest.mark.parametrize(('keywords', 'volume_id'), [
     (_VIMS_INDEX_KEYWORDS, 'COVIMS_0040'),
     ([], 'COVIMS_0040'),

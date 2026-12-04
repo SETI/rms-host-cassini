@@ -1395,9 +1395,14 @@ class CassiniVIMS(oops.Host):
             bool: True if `label` describes Cassini VIMS data.
         """
 
-        for dict_ in (label, label.get('QUBE') or {}):
-            if (dict_.get('INSTRUMENT_HOST_NAME', '').startswith('CASSINI')
-                    and dict_.get('INSTRUMENT_ID', '').startswith('VIMS')):
+        # Every registered host sees every label, and another mission's label may give a
+        # set of names, or a QUBE that is not an object
+        qube = label.get('QUBE')
+        for dict_ in (label, qube if isinstance(qube, dict) else {}):
+            host = dict_.get('INSTRUMENT_HOST_NAME', '')
+            instrument = dict_.get('INSTRUMENT_ID', '')
+            if (isinstance(host, str) and host.startswith('CASSINI')
+                    and isinstance(instrument, str) and instrument.startswith('VIMS')):
                 return True
         return False
 
@@ -1431,7 +1436,10 @@ class CassiniVIMS(oops.Host):
             "COVIMS_0040"; False otherwise.
         """
 
-        return row_dict.get('VOLUME_ID', '').startswith('COVIMS_')
+        # Every host that the index label cannot identify sees the first row, and another
+        # mission's row, or rows that a caller gives, may hold values that are not strings
+        volume_id = row_dict.get('VOLUME_ID', '')
+        return isinstance(volume_id, str) and volume_id.startswith('COVIMS_')
 
     ######################################################################################
     # Initialization

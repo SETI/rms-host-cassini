@@ -216,6 +216,26 @@ def test_detection_in_index_without_a_path() -> None:
 def test_detection_in_row(row: dict[str, str], expected: bool) -> None:
     assert CassiniISS._detect_in_row(row) is expected
 
+
+@pytest.mark.parametrize(('detector', 'label'), [
+    ('_detect_in_pds3', {'INSTRUMENT_HOST_NAME': {'AAA', 'BBB'},
+                         'INSTRUMENT_ID': 'ISSNA'}),
+    ('_detect_in_pds3', {'INSTRUMENT_HOST_NAME': 'CASSINI ORBITER',
+                         'INSTRUMENT_ID': {'AAA', 'BBB'}}),
+    ('_detect_in_vicar', {'MISSION_NAME': {'AAA', 'BBB'}, 'INSTRUMENT_ID': 'ISSNA'}),
+    ('_detect_in_vicar', {'MISSION_NAME': 'CASSINI', 'INSTRUMENT_ID': {'AAA', 'BBB'}}),
+    ('_detect_in_row', {'INSTRUMENT_HOST_NAME': {'AAA', 'BBB'},
+                        'INSTRUMENT_NAME': NAC_NAME}),
+    ('_detect_in_row', {'INSTRUMENT_HOST_NAME': 'CASSINI ORBITER',
+                        'INSTRUMENT_NAME': {'AAA', 'BBB'}}),
+], ids=['pds3-host', 'pds3-instrument', 'vicar-mission', 'vicar-instrument', 'row-host',
+        'row-instrument'])
+def test_a_detector_declines_a_label_that_gives_a_set(detector: str,
+                                                      label: dict[str, Any]) -> None:
+    """Another mission's label may give a set where this host expects a string."""
+
+    assert getattr(CassiniISS, detector)(label) is False
+
 ##########################################################################################
 # initialize()
 ##########################################################################################

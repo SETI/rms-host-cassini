@@ -1147,18 +1147,25 @@ class CassiniISS(oops.Host):
         """True if the given parsed PDS3 label describes data from this host/instrument.
         """
 
-        return (label.get('INSTRUMENT_HOST_NAME', '').startswith('CASSINI')
-                and label.get('INSTRUMENT_ID', '').startswith('ISS'))
+        # Every registered host sees every label, and another mission's label may give a
+        # set of names
+        host = label.get('INSTRUMENT_HOST_NAME', '')
+        instrument = label.get('INSTRUMENT_ID', '')
+        return (isinstance(host, str) and host.startswith('CASSINI')
+                and isinstance(instrument, str) and instrument.startswith('ISS'))
 
     @staticmethod
     def _detect_in_vicar(label):
         """True if the given VicarLabel describes data from this host/instrument."""
 
         # Most VICAR headers use the PDS3 names; the early cruise headers have no
-        # INSTRUMENT_HOST_NAME but give MISSION_NAME = "CASSINI"
+        # INSTRUMENT_HOST_NAME but give MISSION_NAME = "CASSINI". Every registered host
+        # sees every header, and another mission's header may give a list of names.
+        mission = label.get('MISSION_NAME', '')
+        instrument = label.get('INSTRUMENT_ID', '')
         return (CassiniISS._detect_in_pds3(label)
-                or (label.get('MISSION_NAME', '').startswith('CASSINI')
-                    and label.get('INSTRUMENT_ID', '').startswith('ISS')))
+                or (isinstance(mission, str) and mission.startswith('CASSINI')
+                    and isinstance(instrument, str) and instrument.startswith('ISS')))
 
     @staticmethod
     def _detect_in_index(label):
@@ -1183,8 +1190,13 @@ class CassiniISS(oops.Host):
     def _detect_in_row(row_dict):
         """True if the given row of an index file label refers to this host/instrument."""
 
-        return (row_dict.get('INSTRUMENT_HOST_NAME', '').startswith('CASSINI')
-                and row_dict.get('INSTRUMENT_NAME', '').startswith('IMAGING SCIENCE'))
+        # Every host that the index label cannot identify sees the first row, and another
+        # mission's row, or rows that a caller gives, may hold values that are not strings
+        host = row_dict.get('INSTRUMENT_HOST_NAME', '')
+        instrument = row_dict.get('INSTRUMENT_NAME', '')
+        return (isinstance(host, str) and host.startswith('CASSINI')
+                and isinstance(instrument, str)
+                and instrument.startswith('IMAGING SCIENCE'))
 
     ######################################################################################
     # Initialization

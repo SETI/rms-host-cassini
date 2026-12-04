@@ -1102,8 +1102,12 @@ class CassiniUVIS(oops.Host):
             bool: True if `label` describes Cassini UVIS data.
         """
 
-        return (label.get('INSTRUMENT_HOST_NAME', '').startswith('CASSINI')
-                and label.get('INSTRUMENT_ID', '').startswith('UVIS'))
+        # Every registered host sees every label, and another mission's label may give a
+        # set of names
+        host = label.get('INSTRUMENT_HOST_NAME', '')
+        instrument = label.get('INSTRUMENT_ID', '')
+        return (isinstance(host, str) and host.startswith('CASSINI')
+                and isinstance(instrument, str) and instrument.startswith('UVIS'))
 
     @staticmethod
     def _detect_in_index(label):
@@ -1136,7 +1140,11 @@ class CassiniUVIS(oops.Host):
             "CO-S-UVIS-2-CUBE-V1.2"; False otherwise.
         """
 
-        return bool(_UVIS_DATA_SET_ID.match(row_dict.get('DATA_SET_ID', '')))
+        # Every host that the index label cannot identify sees the first row, and another
+        # mission's row, or rows that a caller gives, may hold values that are not strings
+        data_set_id = row_dict.get('DATA_SET_ID', '')
+        return (isinstance(data_set_id, str)
+                and _UVIS_DATA_SET_ID.match(data_set_id) is not None)
 
     ######################################################################################
     # Initialization

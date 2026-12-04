@@ -508,6 +508,20 @@ def test_detection_in_row(data_set_id: str, expected: bool) -> None:
 def test_detection_in_row_without_data_set_id() -> None:
     assert CassiniUVIS._detect_in_row({}) is False
 
+
+@pytest.mark.parametrize(('detector', 'label'), [
+    ('_detect_in_pds3', {'INSTRUMENT_HOST_NAME': {'AAA', 'BBB'},
+                         'INSTRUMENT_ID': 'UVIS'}),
+    ('_detect_in_pds3', {'INSTRUMENT_HOST_NAME': 'CASSINI ORBITER',
+                         'INSTRUMENT_ID': {'AAA', 'BBB'}}),
+    ('_detect_in_row', {'DATA_SET_ID': {'AAA', 'BBB'}}),
+], ids=['pds3-host', 'pds3-instrument', 'row-data-set'])
+def test_a_detector_declines_a_label_that_gives_a_set(detector: str,
+                                                      label: dict[str, Any]) -> None:
+    """Another mission's label may give a set where this host expects a string."""
+
+    assert getattr(CassiniUVIS, detector)(label) is False
+
 ##########################################################################################
 # File subfields, metadata and failures
 ##########################################################################################
