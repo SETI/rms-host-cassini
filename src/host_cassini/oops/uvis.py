@@ -166,9 +166,10 @@ class CassiniUVIS(oops.Host):
             enclose (bool, optional): True to return a single observation, regardless of
                 how many windows are defined. If multiple windows are used, then the
                 observation (and the optional data array) are defined by the enclosing
-                limits in line and band, and the binning is assumed to be 1. If False and
-                multiple windows are used, the function returns a tuple of observations
-                rather than a single observation.
+                limits in line and band, without binning; its subfields `line_bin` and
+                `band_bin` give the smallest line and band binning of the windows, which
+                is not applied. If False and multiple windows are used, the function
+                returns a tuple of observations rather than a single observation.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
                 values to be passed to the :class:`~pdsparser.Pds3Label` parser.
             select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
@@ -184,13 +185,16 @@ class CassiniUVIS(oops.Host):
                 Use "NONE" for inertial pointing, indicating that no Solar System body
                 was tracked.
             lightsource (oops.LightSource, optional): Override for the LightSource of
-                every observation, which is otherwise the Sun.
+                every observation, which is otherwise the star that OBSERVATION_ID names,
+                when it names one that oops knows, and the Sun if not. The product labels
+                of the archive give OBSERVATION_ID as a number, which names no star, so
+                for them it is the Sun; the index rows give it as text.
             path (str | oops.Path, optional): Override for the Path of the observer.
             frame (str | oops.Frame, optional): Override for the Frame of the observing
                 instrument, such as a :class:`~oops.frame.Cmatrix`, used as given.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
-            fov (oops.FOV, optional): Override for the full FOV of the detector, before
-                any windowing and binning.
+            fov (oops.FOV, optional): Override for the FOV of every observation, used as
+                given in place of the FOV after windowing and binning.
             calibrations (oops.Calibration | list[oops.Calibration], optional): Override
                 for the calibration or list of calibrations.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
@@ -335,12 +339,8 @@ class CassiniUVIS(oops.Host):
         Parameters:
             filepath (str | pathlib.Path | FCPath): The full path to the PDS label of a
                 data file index.
-            enclose (bool, optional): True to return a single observation for each row,
-                regardless of how many windows are defined. If multiple windows are used,
-                then the observation is defined by the enclosing limits in line and band,
-                and the binning is assumed to be 1. If False and multiple windows are
-                used, the function returns a tuple of observations rather than a single
-                observation.
+            enclose (bool, optional): Accepted as in :meth:`from_file`, but it has no
+                effect: an index row gives one window, so each row gives one observation.
             supplement (str | pathlib.Path | FCPath | object, optional): The path to the
                 PDS label of the supplemental index file, in any directory. The default,
                 `oops.Host.SUPPLEMENT`, reads the file beside `filepath` whose name has
@@ -362,10 +362,8 @@ class CassiniUVIS(oops.Host):
                 values, or falls in a range defined by a tuple of two values, will be
                 included.
             select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
-                or a tuple of indices and slices to apply to the observations of each row,
-                treating a single observation as a tuple of one. For example, if a row
-                defines two windows but `select=1`, only the second window's observation
-                is returned.
+                or a tuple of indices and slices to apply to the observation of each row,
+                treated as a tuple of one.
             target (str | oops.Body, optional): Override for the default target Body of
                 every observation. Use "NONE" for inertial pointing, indicating that no
                 Solar System body was tracked.
@@ -401,16 +399,17 @@ class CassiniUVIS(oops.Host):
                 fixed offset.
 
         Returns:
-            collections.abc.Iterator[Observation | ObsArray]: The Observation or tuple of
-            Observations for each filtered row of the index file, in index order. Each
-            has the subfields of :meth:`from_file` with `astrometry` True, except
-            `label_dict` and the file subfields: `filepath` is the row's VOLUME_ID and
-            FILE_SPECIFICATION_NAME joined by "/", relative to the root of the volumes,
-            and `basename` is the file name. `dict` is the merged row as the tables give
-            it, with the "_mask" entry of each column, except that START_TIME and
-            STOP_TIME are in the form of the times of :meth:`from_file`, such as
-            "2005-01-01T00:31:00.478Z" for "2005-001T00:31:00.478", unless the value is
-            masked, as a declared null is, or is not a valid time.
+            collections.abc.Iterator[Observation | ObsArray]: The one Observation of each
+            filtered row of the index file, in index order, or the observation or tuple
+            that `select` chooses from it. Each has the subfields of :meth:`from_file`
+            with `astrometry` True, except `label_dict` and the file subfields:
+            `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME joined by "/",
+            relative to the root of the volumes, and `basename` is the file name. `dict`
+            is the merged row as the tables give it, with the "_mask" entry of each
+            column, except that START_TIME and STOP_TIME are in the form of the times of
+            :meth:`from_file`, such as "2005-01-01T00:31:00.478Z" for
+            "2005-001T00:31:00.478", unless the value is masked, as a declared null is,
+            or is not a valid time.
 
         Raises:
             FileNotFoundError: If the label of `filepath` or of the supplement does not
@@ -553,12 +552,9 @@ class CassiniUVIS(oops.Host):
                 relative path that the index gives for a row.
             label_path (FCPath | None): The PDS3 label that was read; None for a row.
             astrometry (bool): True to omit the data arrays.
-            enclose (bool): True to return a single observation for each row, regardless
-                of how many windows are defined. If multiple windows are used, then the
-                observation (and the optional data array) are defined by the enclosing
-                limits in line and band, and the binning is assumed to be 1. If False and
-                multiple windows are used, the function returns a tuple of observations
-                rather than a single observation.
+            enclose (bool): True to return a single observation, regardless of how many
+                windows are defined, as :meth:`from_file` describes; a label built from
+                an index row defines one window.
             overrides (dict): The standard override options of :meth:`from_file`.
             select (int | slice | tuple[int | slice, ...] | None): An index, a slice, or
                 a tuple of indices and slices to apply to the returned observations,
@@ -1002,7 +998,7 @@ class CassiniUVIS(oops.Host):
         Returns:
             dict: The inputs "cadence", "fov", "path", "frame", "target", "lightsource"
             and "calibrations", with the target derived from TARGET_NAME in `label` and
-            the Sun as the light source.
+            the light source the star that OBSERVATION_ID names, if any, or the Sun.
         """
 
         target = _TARGET_NAME_REPAIRS.get(label['TARGET_NAME'], label['TARGET_NAME'])

@@ -316,7 +316,9 @@ class CassiniVIMS(oops.Host):
                 Use "NONE" for inertial pointing, indicating that no Solar System body
                 was tracked.
             lightsource (oops.LightSource, optional): Override for the LightSource of both
-                observations, which is otherwise the Sun.
+                observations, which is otherwise the star when TARGET_NAME is FOMALHAUT
+                or SPICA, then the star that OBSERVATION_ID names, when it names one that
+                oops knows, and the Sun if neither.
             path (str | oops.Path, optional): Override for the Path of the observer.
             frame (str | oops.Frame, optional): Override for the Frame of both channels,
                 such as a :class:`~oops.frame.Cmatrix`, used as given.
