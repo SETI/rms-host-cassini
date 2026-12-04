@@ -850,8 +850,9 @@ def _without_nulls(dict_, fill_keys=frozenset()):
 ##########################################################################################
 
 # The parts of the source text of a PDS3 sequence or set: a quoted string, a delimiter,
-# or the text between them
-_SOURCE_TOKEN = re.compile(r'"[^"]*"|\'[^\']*\'|[(){},]|[^"\'(){},]+')
+# or the text between them, in which a unit such as <KM/(S*S)> is one part of its
+# value even if it holds parentheses
+_SOURCE_TOKEN = re.compile(r'"[^"]*"|\'[^\']*\'|[(){},]|(?:[^"\'(){},<]|<[^>]*>)+')
 
 
 def _label_dict(label, options):
@@ -870,7 +871,8 @@ def _label_dict(label, options):
         :class:`datetime.time` or :class:`datetime.datetime`, at any depth and in a list
         or a set too, is the text that the label writes for it, character for
         character, such as "2005-016T13:01:59.864Z". The "_source" entries are left out
-        unless `options` gives sources True.
+        unless `options` gives sources True, and then each value has its entry, from the
+        label parsed again if `label` lacks them.
     """
 
     sourced = label.dict
@@ -887,12 +889,14 @@ def _with_source_times(dict_, sourced, *, keep):
         dict_ (dict[str, Any]): The dictionary, or that of one object or group of it. It
             is not modified.
         sourced (dict[str, Any]): The same part of the label, parsed with sources True.
-        keep (bool): True to keep the "_source" entries of `dict_`.
+        keep (bool): True to keep the "_source" entries, each one taken from `sourced`
+            where `dict_` lacks it.
 
     Returns:
         dict[str, Any]: A copy of `dict_` in which each value that holds a date or a time
         has it as the text of the "_source" entry of its key, and of the key without
-        "_list" for the list beside a set.
+        "_list" for the list beside a set. In a set, only the dates and times are
+        replaced.
     """
 
     result = {}
@@ -907,10 +911,13 @@ def _with_source_times(dict_, sourced, *, keep):
             if isinstance(value, (list, set)):
                 text = _source_items(text)
             if isinstance(value, set):
-                value = set(_source_value(dict_[key + '_list'], text))
+                value = _source_set(value, dict_[key + '_list'], text)
             else:
                 value = _source_value(value, text)
         result[key] = value
+        source_key = key + '_source'
+        if keep and source_key in sourced and source_key not in dict_:
+            result[source_key] = sourced[source_key]
     return result
 
 
@@ -935,7 +942,8 @@ def _source_items(text):
 
     Parameters:
         text (str): The source text of the sequence or set, as the parser gives it, such
-            as "(2005-001T00:00:00, 2005-002T00:00:00)".
+            as "(2005-001T00:00:00, 2005-002T00:00:00)". A value's unit, such as
+            <KM/(S*S)>, is part of the text of its element.
 
     Returns:
         list: The text of each element, without surrounding blanks; a list of them for
@@ -952,6 +960,25 @@ def _source_items(text):
         elif token != ',' and token.strip():
             stack[-1].append(token.strip())
     return stack[0][0]
+
+
+def _source_set(members, listed, texts):
+    """A set of a parsed PDS3 label with each date and time in it as its source text.
+
+    Parameters:
+        members (set[Any]): The set, as the parser gives it.
+        listed (list[Any]): The members of the set as the parser lists them beside it,
+            in the order of the label and without their units.
+        texts (list[str]): The source text of each member of `listed`, as
+            :func:`_source_items` gives them.
+
+    Returns:
+        set[Any]: `members` with each date and time replaced by its source text. Every
+        other member, such as a number with its unit, is the member of `members`.
+    """
+
+    times = {text for (item, text) in zip(listed, texts, strict=True) if _has_time(item)}
+    return {item for item in members if not _has_time(item)} | times
 
 
 def _source_value(value, source):

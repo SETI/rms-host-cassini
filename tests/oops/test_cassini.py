@@ -818,6 +818,8 @@ CLOCK = 09:46:41
 TIMES = (2005-001T00:00:00.0004, 2005-01-02T12:30:00)
 GRID = ((2005-001, "x, y"), (12:30:00Z, 5))
 DAYS = {2005-001, 2005-002}
+RATE = (2005-001, 5 <KM/(S*S)>)
+SPAN = {2005-001, 5 <S>}
 COUNT = 5
 OBJECT = QUBE
   START_TIME = 2017-213T11:30:47.891
@@ -843,10 +845,13 @@ def _time_label_dict(*, parsed_with_sources: bool = True,
     (('GRID',), [['2005-001', 'x, y'], ['12:30:00Z', 5]]),
     (('DAYS',), {'2005-001', '2005-002'}),
     (('DAYS_list',), ['2005-001', '2005-002']),
+    (('RATE',), ['2005-001', 5]),
+    (('SPAN',), {'2005-001', (5, '<S>')}),
     (('COUNT',), 5),
     (('QUBE', 'START_TIME'), '2017-213T11:30:47.891'),
 ], ids=['date-time', 'date', 'time-of-day', 'sequence', '2-d-sequence', 'set',
-        'list-of-a-set', 'not-a-time', 'in-an-object'])
+        'list-of-a-set', 'unit-with-parentheses', 'set-with-a-unit', 'not-a-time',
+        'in-an-object'])
 def test_label_dict_gives_each_time_as_written(keys: tuple[str, ...],
                                                expected: Any) -> None:
     value: Any = _time_label_dict()
@@ -867,6 +872,12 @@ def test_label_dict_leaves_out_the_sources() -> None:
 
 def test_label_dict_keeps_the_sources_asked_for() -> None:
     label_dict = _time_label_dict(sources=True)
+    assert label_dict['QUBE']['START_TIME_source'] == '2017-213T11:30:47.891'
+
+
+def test_label_dict_gives_the_sources_of_a_label_parsed_without_them() -> None:
+    label_dict = _time_label_dict(parsed_with_sources=False, sources=True)
+    assert label_dict['START_TIME_source'] == '2005-016T13:01:59.8645Z'
     assert label_dict['QUBE']['START_TIME_source'] == '2017-213T11:30:47.891'
 
 ##########################################################################################
