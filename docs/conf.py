@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 
 # Configuration file for the Sphinx documentation builder.
 
@@ -17,12 +16,13 @@ sys.path.insert(0, os.path.abspath('../src'))
 # Verify the source path exists
 if not os.path.exists(os.path.abspath('../src')):
     import warnings
-    warnings.warn("Source directory '../src' not found. API documentation may be incomplete.")
+    warnings.warn("Source directory '../src' not found. API documentation may be "
+                  "incomplete.", stacklevel=2)
 
 # -- Project information -----------------------------------------------------
 
 project = 'rms-host-cassini'
-copyright = f'{datetime.date.today().year}, SETI Institute'
+copyright = f'{datetime.date.today().year}, SETI Institute'  # noqa: A001
 author = 'SETI Institute'
 
 # The full version, including alpha/beta/rc tags. setuptools_scm derives it from git when
