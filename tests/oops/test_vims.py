@@ -735,6 +735,28 @@ def test_target_from_label(tmp_path: pathlib.Path, target_name: str, target: str
     assert [obs.lightsource for obs in pair] == ['SUN', 'SUN']
 
 
+def test_clock_counts_from_label(tmp_path: pathlib.Path) -> None:
+    pair = CassiniVIMS.from_file(write_pds3_cube(
+        tmp_path, SPACECRAFT_CLOCK_START_COUNT='1/1483232491.160',
+        SPACECRAFT_CLOCK_STOP_COUNT='1/1483232501.160'))
+    assert [obs.spacecraft_clock_start_count for obs in pair] == ['1/1483232491.160'] * 2
+    assert [obs.spacecraft_clock_stop_count for obs in pair] == ['1/1483232501.160'] * 2
+
+
+def test_clock_counts_from_index_row() -> None:
+    row = index_row(SPACECRAFT_CLOCK_START_COUNT='1/1483232491.160',
+                    SPACECRAFT_CLOCK_STOP_COUNT='1/1483232501.160')
+    (pair,) = CassiniVIMS.from_index('INDEX.LBL', row_dicts=[row])
+    assert [obs.spacecraft_clock_start_count for obs in pair] == ['1/1483232491.160'] * 2
+    assert [obs.spacecraft_clock_stop_count for obs in pair] == ['1/1483232501.160'] * 2
+
+
+def test_no_clock_counts_without_items(tmp_path: pathlib.Path) -> None:
+    pair = CassiniVIMS.from_file(write_pds3_cube(tmp_path))
+    assert not hasattr(pair[0], 'spacecraft_clock_start_count')
+    assert not hasattr(pair[0], 'spacecraft_clock_stop_count')
+
+
 @pytest.mark.parametrize(('obs_id', 'star'), [
     ('VIMS_000SA_ALPBOOCC001_PRIME', 'alf Boo'),
     ('VIMS_000SA_URGAMCRUETACAL001_PRIME', 'gam Cru'),

@@ -233,7 +233,8 @@ class CassiniUVIS(oops.Host):
             `spice_frame_name`, `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id`
             (-82) and
             `spice_frame_is_frozen` (False); `sampling` unless it is a TIME_SERIES;
-            `label_target` and `observation_id` when the label gives their items;
+            `label_target`, `observation_id`, `spacecraft_clock_start_count` and
+            `spacecraft_clock_stop_count` when the label gives their items;
             `filepath`, `basename` and `image_url`, which name the data file;
             `label_url` and `label_abspath`, which name the label; and `image_abspath`
             and `data`, unless `astrometry` is True. `label_dict` is the parsed label, as

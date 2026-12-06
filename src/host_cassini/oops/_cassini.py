@@ -659,12 +659,16 @@ def _metadata_subfields(meta):
     Returns:
         dict[str, Any]: The subfields `dict`, which is `meta`, `ck_object_id`,
         `ck_sclk_id` and `spice_frame_is_frozen`, and `label_target` and
-        `observation_id` when `meta` gives TARGET_NAME and OBSERVATION_ID.
+        `observation_id` when `meta` gives TARGET_NAME and OBSERVATION_ID, and
+        `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` when `meta` gives
+        SPACECRAFT_CLOCK_START_COUNT and SPACECRAFT_CLOCK_STOP_COUNT.
     """
 
     subfields = {'dict': meta, **_POINTING_SUBFIELDS}
     for (item, name) in (('TARGET_NAME', 'label_target'),
-                         ('OBSERVATION_ID', 'observation_id')):
+                         ('OBSERVATION_ID', 'observation_id'),
+                         ('SPACECRAFT_CLOCK_START_COUNT', 'spacecraft_clock_start_count'),
+                         ('SPACECRAFT_CLOCK_STOP_COUNT', 'spacecraft_clock_stop_count')):
         if item in meta:
             subfields[name] = meta[item]
     return subfields

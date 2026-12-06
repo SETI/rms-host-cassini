@@ -392,6 +392,21 @@ def test_null_target_from_label(tmp_path: pathlib.Path) -> None:
     assert not hasattr(obs, 'label_target')
 
 
+def test_clock_counts_from_label(tmp_path: pathlib.Path) -> None:
+    obs = CassiniUVIS.from_file(write_qube(
+        tmp_path, SPACECRAFT_CLOCK_START_COUNT='1/1483232491.160',
+        SPACECRAFT_CLOCK_STOP_COUNT='1/1483232501.160'))
+    assert obs.spacecraft_clock_start_count == '1/1483232491.160'
+    assert obs.spacecraft_clock_stop_count == '1/1483232501.160'
+
+
+def test_null_clock_counts_from_label(tmp_path: pathlib.Path) -> None:
+    obs = CassiniUVIS.from_file(write_qube(tmp_path, SPACECRAFT_CLOCK_START_COUNT='N/A',
+                                           SPACECRAFT_CLOCK_STOP_COUNT='UNK'))
+    assert not hasattr(obs, 'spacecraft_clock_start_count')
+    assert not hasattr(obs, 'spacecraft_clock_stop_count')
+
+
 def test_numeric_observation_id(tmp_path: pathlib.Path) -> None:
     obs = CassiniUVIS.from_file(write_qube(tmp_path, OBSERVATION_ID=888))
     assert obs.observation_id == 888

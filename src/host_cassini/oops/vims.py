@@ -359,8 +359,9 @@ class CassiniVIMS(oops.Host):
             `sampling`, `spice_kernels`, `spice_to_frame` (the identity, because the
             observation's frame is the SPICE frame itself), `spice_frame_name`,
             `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
-            `spice_frame_is_frozen` (False); `label_target` and `observation_id` when
-            the label gives their items; `filepath`, `basename` and `image_url`, which
+            `spice_frame_is_frozen` (False); `label_target`, `observation_id`,
+            `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` when the
+            label gives their items; `filepath`, `basename` and `image_url`, which
             name the cube; `image_abspath` when the cube was read; `label_url`,
             `label_abspath` and `label_dict`, the parsed detached label, when it was
             read; `header_dict`, the parsed attached label of the cube, when `fileinfo`

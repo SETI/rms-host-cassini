@@ -183,6 +183,9 @@ is absent.
        ``"HSP"``, or ``"HDAC"``; or the VIMS channel, ``"VIS"`` or ``"IR"``.
    * - ``label_target``, ``observation_id``
      - ``TARGET_NAME`` and ``OBSERVATION_ID`` as the label gives them.
+   * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
+     - ``SPACECRAFT_CLOCK_START_COUNT`` and ``SPACECRAFT_CLOCK_STOP_COUNT``, described
+       below.
    * - ``spice_kernels``
      - The names of the SPICE kernels that apply to the observation.
    * - ``spice_frame_name``, ``spice_frame_id``, ``spice_to_frame``
@@ -214,9 +217,6 @@ An ISS Snapshot also has these:
        absent when either filter is missing.
    * - ``gain_mode``
      - 0, 1, 2, or 3, for a ``GAIN_MODE_ID`` of 215, 95, 29, or 12 electrons per DN.
-   * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
-     - ``SPACECRAFT_CLOCK_START_COUNT`` and ``SPACECRAFT_CLOCK_STOP_COUNT``, described
-       below.
    * - ``spice_frame_name``, ``spice_frame_id``
      - ``CASSINI_ISS_NAC`` (-82360) or ``CASSINI_ISS_WAC`` (-82361).
 
@@ -263,8 +263,8 @@ A count of the Cassini spacecraft clock is written as whole seconds, a point, an
 of 1/256 s, such as ``1454725799.122``, so that ``.128`` is half a second. An ISS
 Snapshot gives its counts at the start and the end of the exposure as the
 ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` subfields, as the
-PDS3 label or the VICAR header writes them. The host computes the counts of the early
+PDS3 label or the VICAR header writes them; so does a UVIS or VIMS observation, as its
+label or index row writes them, such as ``1/1483232491.160`` with the partition of the
+clock first. The host computes the counts of the early
 cruise images, whose labels give a wrong start count (see
-:doc:`user_guide_appendix_cruise`). A UVIS or VIMS observation gives its counts only in
-``dict``, as its label writes them, such as ``1/1483232491.160`` with the partition of
-the clock first.
+:doc:`user_guide_appendix_cruise`).
