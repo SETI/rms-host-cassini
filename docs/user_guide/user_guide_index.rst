@@ -100,6 +100,15 @@ Other arguments
     supplement row, as a list or any other iterable. The host then reads neither table,
     and ``supplement`` and ``label`` are ignored.
 
+``fast_distortion`` and ``return_all_planets`` (ISS), and ``enclose`` (UVIS)
+    The options of the host, the same as for ``from_file`` (see :doc:`user_guide_files`),
+    applied to every row. ``enclose`` changes nothing, because a row gives one window.
+
+``pds3_options``
+    Options for the PDS3 label parser. The index's label is parsed with all of them, and
+    the supplement's label with the method alone. The tables' labels are parsed as they
+    are written, with the strict method unless the options give another.
+
 ``filter``
     A dictionary of column names and the values to keep. A row is kept when each column
     equals its value, is one of a set of values, or falls in a range given as a tuple of
@@ -107,15 +116,8 @@ Other arguments
     before the host changes any value (see below), so a time is compared as the table
     writes it.
 
-``pds3_options``
-    Options for the PDS3 label parser. The index's label is parsed with all of them, and
-    the supplement's label with the method alone. The tables' labels are parsed as they
-    are written, with the strict method unless the options give another.
-
-``select``, the options of the host, and the standard overrides
-    The same as for ``from_file`` (see :doc:`user_guide_files`), applied to every row:
-    ``fast_distortion`` and ``return_all_planets`` for ISS, and ``enclose`` for UVIS,
-    which changes nothing, because a row gives one window.
+``select`` and the standard overrides
+    The same as for ``from_file`` (see :doc:`user_guide_files`), applied to every row.
 
 Any other keyword raises Python's :exc:`TypeError` for an unexpected keyword argument,
 so that a misspelled argument is not silently ignored.

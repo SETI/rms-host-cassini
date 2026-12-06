@@ -306,8 +306,8 @@ class CassiniUVIS(oops.Host):
                                                   select=select, subfields=subfields)
 
     @staticmethod
-    def from_index(filepath, *, enclose=False, supplement=oops.Host.SUPPLEMENT,
-                   label=None, row_dicts=None, pds3_options=None, filter=None,
+    def from_index(filepath, *, supplement=oops.Host.SUPPLEMENT, label=None,
+                   row_dicts=None, enclose=False, pds3_options=None, filter=None,
                    select=None, target=None, lightsource=None, path=None, frame=None,
                    cadence=None, fov=None, calibrations=None, timeshift=None,
                    navigation=None, tracker=None, parallel=None):
@@ -340,8 +340,6 @@ class CassiniUVIS(oops.Host):
         Parameters:
             filepath (str | pathlib.Path | FCPath): The full path to the PDS label of a
                 data file index.
-            enclose (bool, optional): Accepted as in :meth:`from_file`, but it has no
-                effect: an index row gives one window, so each row gives one observation.
             supplement (str | pathlib.Path | FCPath | object, optional): The path to the
                 PDS label of the supplemental index file, in any directory. The default,
                 `oops.Host.SUPPLEMENT`, reads the file beside `filepath` whose name has
@@ -353,6 +351,8 @@ class CassiniUVIS(oops.Host):
                 the index, already merged with the supplement, one dictionary per row, if
                 `filepath` has already been read. If provided, the tables are not read
                 and `supplement` is ignored.
+            enclose (bool, optional): Accepted as in :meth:`from_file`, but it has no
+                effect: an index row gives one window, so each row gives one observation.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
                 values to be passed to the :class:`~pdsparser.Pds3Label` parser, with
                 which the label of the index, and with their method the label of the

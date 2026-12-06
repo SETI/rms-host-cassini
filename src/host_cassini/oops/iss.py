@@ -548,10 +548,11 @@ class CassiniISS(oops.Host):
 
     @staticmethod
     def from_index(filepath, *, supplement=oops.Host.SUPPLEMENT, label=None,
-                   row_dicts=None, pds3_options=None, filter=None, fast_distortion=True,
-                   return_all_planets=False, select=None, target=None, lightsource=None,
-                   path=None, frame=None, cadence=None, fov=None, calibrations=None,
-                   timeshift=None, navigation=None, tracker=None, parallel=None):
+                   row_dicts=None, fast_distortion=True, return_all_planets=False,
+                   pds3_options=None, filter=None, select=None, target=None,
+                   lightsource=None, path=None, frame=None, cadence=None, fov=None,
+                   calibrations=None, timeshift=None, navigation=None, tracker=None,
+                   parallel=None):
         """An iterator over Snapshots, one for each row of a Cassini ISS index file.
 
         It reads a metadata index of the PDS Ring-Moon Systems Node, such as
@@ -581,6 +582,11 @@ class CassiniISS(oops.Host):
             row_dicts (collections.abc.Iterable[dict[str, Any]], optional): The rows of
                 the index, one dictionary per row, if `filepath` has already been read. If
                 provided, the tables are not read and `supplement` is ignored.
+            fast_distortion (bool | None, optional): True to use a pre-inverted
+                polynomial; False to use a dynamically solved polynomial; None to use a
+                :class:`~oops.fov.FlatFOV`.
+            return_all_planets (bool, optional): Include kernels for the eight planets,
+                Mercury to Neptune, not just Jupiter or Saturn.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
                 values to be passed to the :class:`~pdsparser.Pds3Label` parser, with
                 which the label of the index, and with their method the label of the
@@ -590,11 +596,6 @@ class CassiniISS(oops.Host):
                 index in which each named column equals the value, falls in the set of
                 values, or falls in a range defined by a tuple of two values, will be
                 included.
-            fast_distortion (bool | None, optional): True to use a pre-inverted
-                polynomial; False to use a dynamically solved polynomial; None to use a
-                :class:`~oops.fov.FlatFOV`.
-            return_all_planets (bool, optional): Include kernels for the eight planets,
-                Mercury to Neptune, not just Jupiter or Saturn.
             select (int | slice | str | tuple[int | slice | str, ...], optional): An
                 index, a slice, a name, or a tuple of these to apply to each row's
                 observation, treated as a tuple of one; None for the observation itself.
