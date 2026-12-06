@@ -852,6 +852,12 @@ def test_from_file_select_index(tmp_path: pathlib.Path) -> None:
 
 
 @uses_iss_file
+def test_from_file_select_rejects_names(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(ValueError, match="unrecognized select name: 'NAC'"):
+        CassiniISS.from_file(write_vicar_image(tmp_path), select='NAC')
+
+
+@uses_iss_file
 def test_from_file_rejects_unknown_keywords(tmp_path: pathlib.Path) -> None:
     with pytest.raises(TypeError, match="unexpected keyword argument 'enclose'"):
         CassiniISS.from_file(write_vicar_image(tmp_path), enclose=True)
@@ -1419,6 +1425,11 @@ def test_from_index_parallel_applies_to_every_row(
 def test_from_index_select(tmp_path: pathlib.Path) -> None:
     rows = list(CassiniISS.from_index(write_index(tmp_path), select=slice(None)))
     assert [[obs.detector for obs in row] for row in rows] == [['NAC'], ['WAC']]
+
+
+def test_from_index_select_rejects_names(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(ValueError, match="unrecognized select name: 'NAC'"):
+        list(CassiniISS.from_index(write_index(tmp_path), select='NAC'))
 
 
 def test_from_index_filter(tmp_path: pathlib.Path) -> None:

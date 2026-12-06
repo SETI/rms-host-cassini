@@ -168,11 +168,12 @@ class CassiniUVIS(oops.Host):
                 returns a tuple of observations rather than a single observation.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
                 values to be passed to the :class:`~pdsparser.Pds3Label` parser.
-            select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
-                or a tuple of indices and slices to apply to the returned observations,
-                treating a single observation as a tuple of one. For example, if the file
-                defines two windows but `select=1`, only the second window's observation
-                is returned.
+            select (int | slice | str | tuple[int | slice | str, ...], optional): An
+                index, a slice, a name, or a tuple of these to apply to the returned
+                observations, treating a single observation as a tuple of one. UVIS gives
+                its observations no names, so a name raises OopsValueError. For example,
+                if the file defines two windows but `select=1`, only the second window's
+                observation is returned.
             astrometry (bool, optional): True to specify that the returned Observations
                 will only be used for timing and astrometry. In this case, no data arrays
                 are read and returned in the Observations.
@@ -360,9 +361,10 @@ class CassiniUVIS(oops.Host):
                 index in which each named column equals the value, falls in the set of
                 values, or falls in a range defined by a tuple of two values, will be
                 included.
-            select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
-                or a tuple of indices and slices to apply to the observation of each row,
-                treated as a tuple of one.
+            select (int | slice | str | tuple[int | slice | str, ...], optional): An
+                index, a slice, a name, or a tuple of these to apply to the observation
+                of each row, treated as a tuple of one. UVIS gives its observations no
+                names, so a name raises OopsValueError.
             target (str | oops.Body, optional): Override for the default target Body of
                 every observation. Use "NONE" for inertial pointing, indicating that no
                 Solar System body was tracked.
@@ -552,9 +554,10 @@ class CassiniUVIS(oops.Host):
                 windows are defined, as :meth:`from_file` describes; a label built from
                 an index row defines one window.
             overrides (dict): The standard override options of :meth:`from_file`.
-            select (int | slice | tuple[int | slice, ...] | None): An index, a slice, or
-                a tuple of indices and slices to apply to the returned observations,
-                treating a single observation as a tuple of one; None for all.
+            select (int | slice | str | tuple[int | slice | str, ...] | None): An index,
+                a slice, a name, or a tuple of these to apply to the returned
+                observations, treating a single observation as a tuple of one; None for
+                all.
             subfields (dict[str, Any]): The subfields that come from the metadata, which
                 each observation receives.
 

@@ -40,8 +40,7 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   The `[tool.mypy] exclude`, the override list in `pyproject.toml` and
   `.stubtest-allowlist` keep it off the stub-less modules. Each `type: ignore[override]`
   marks a real mismatch with `oops.Host`: every `from_file` names its first parameter
-  `fileinfo`, every `from_index` returns an iterator narrower than the base class's,
-  and the `select` of CassiniISS and CassiniUVIS accepts no channel name.
+  `fileinfo`, and every `from_index` returns an iterator narrower than the base class's.
 - `docs/conf.py` resolves the short class names in docstrings (`FCPath`, `Observation`,
   ...) through intersphinx with `_SHORT_NAMES`. Add a name there when a nitpicky build
   reports a class from another RMS package.

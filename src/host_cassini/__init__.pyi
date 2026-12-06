@@ -34,7 +34,7 @@ from oops.path import Path
 
 __all__ = ['CassiniISS', 'CassiniUVIS', 'CassiniVIMS']
 
-_Select = int | slice | tuple[int | slice, ...]
+_Select = int | slice | str | tuple[int | slice | str, ...]
 
 class CassiniISS(Host):
     # The runtime names the first parameter `fileinfo`, where Host names it `filepath`.
@@ -71,7 +71,7 @@ class CassiniISS(Host):
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
         parallel: Observation | None = None) -> Snapshot | tuple[Snapshot, ...]: ...
     # Each row gives one Snapshot, or what select chooses, so the iterator is typed more
-    # narrowly than Host's; select accepts no name, because ISS has none.
+    # narrowly than Host's.
     @overload  # type: ignore[override]
     @staticmethod
     def from_index(
@@ -119,13 +119,12 @@ class CassiniISS(Host):
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 
 class CassiniUVIS(Host):
-    # The runtime names the first parameter `fileinfo`, where Host names it `filepath`,
-    # and `select` accepts no channel name, because UVIS has none.
+    # The runtime names the first parameter `fileinfo`, where Host names it `filepath`.
     @staticmethod
     def from_file(  # type: ignore[override]
         fileinfo: str | pathlib.Path | FCPath | Pds3Label, *,
         enclose: bool = False, pds3_options: dict[str, Any] | None = None,
-        select: int | slice | tuple[int | slice, ...] | None = None,
+        select: _Select | None = None,
         astrometry: bool = False, target: str | Body | None = None,
         lightsource: LightSource | None = None, path: str | Path | None = None,
         frame: str | Frame | None = None, cadence: Cadence | None = None,
@@ -134,7 +133,6 @@ class CassiniUVIS(Host):
         timeshift: tuple[float, str] | None = None,
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
         parallel: Observation | None = None) -> Observation | tuple[Observation, ...]: ...
-    # `select` accepts no channel name, because UVIS has none.
     @staticmethod
     def from_index(  # type: ignore[override]
         filepath: str | pathlib.Path | FCPath, *, enclose: bool = False,
@@ -143,7 +141,7 @@ class CassiniUVIS(Host):
         row_dicts: Iterable[dict[str, Any]] | None = None,
         pds3_options: dict[str, Any] | None = None,
         filter: dict[str, Any] | None = None,
-        select: int | slice | tuple[int | slice, ...] | None = None,
+        select: _Select | None = None,
         target: str | Body | None = None, lightsource: LightSource | None = None,
         path: str | Path | None = None, frame: str | Frame | None = None,
         cadence: Cadence | None = None, fov: FOV | None = None,

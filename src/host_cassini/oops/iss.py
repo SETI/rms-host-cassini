@@ -409,9 +409,10 @@ class CassiniISS(oops.Host):
                 Mercury to Neptune, not just Jupiter or Saturn.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
                 values to be passed to the :class:`~pdsparser.Pds3Label` parser.
-            select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
-                or a tuple of indices and slices to apply to the observation, treated as
-                a tuple of one; None to return the observation itself.
+            select (int | slice | str | tuple[int | slice | str, ...], optional): An
+                index, a slice, a name, or a tuple of these to apply to the observation,
+                treated as a tuple of one; None to return the observation itself. ISS
+                gives its observations no names, so a name raises OopsValueError.
             astrometry (bool, optional):
                 True to specify that the returned Observations will only be used for
                 timing and astrometry. In this case, no data arrays are read and returned
@@ -593,9 +594,10 @@ class CassiniISS(oops.Host):
                 :class:`~oops.fov.FlatFOV`.
             return_all_planets (bool, optional): Include kernels for the eight planets,
                 Mercury to Neptune, not just Jupiter or Saturn.
-            select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
-                or a tuple of indices and slices to apply to each row's observation,
-                treated as a tuple of one; None for the observation itself.
+            select (int | slice | str | tuple[int | slice | str, ...], optional): An
+                index, a slice, a name, or a tuple of these to apply to each row's
+                observation, treated as a tuple of one; None for the observation itself.
+                ISS gives its observations no names, so a name raises OopsValueError.
             target (str | oops.Body, optional): Override for the default target Body of
                 every observation. Use "NONE" for inertial pointing, indicating that no
                 Solar System body was tracked.
@@ -811,8 +813,9 @@ class CassiniISS(oops.Host):
 
         Parameters:
             obs (Snapshot): The observation.
-            select (int | slice | tuple[int | slice, ...] | None): The selection, applied
-                to the observation as a tuple of one; None for the observation itself.
+            select (int | slice | str | tuple[int | slice | str, ...] | None): The
+                selection, applied to the observation as a tuple of one; None for the
+                observation itself.
 
         Returns:
             Snapshot | tuple[Snapshot, ...]: The chosen observation or tuple.
