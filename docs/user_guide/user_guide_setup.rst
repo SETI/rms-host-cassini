@@ -32,9 +32,6 @@ environment variables:
 The kernels and the database are the ones that OOPS itself uses. The
 `rms-oops README <https://github.com/SETI/rms-oops#environment-variables>`_ describes
 these variables and the ``SPICE`` directory of ``$OOPS_RESOURCES`` that holds them.
-The Ring-Moon Systems Node publishes these resources, the kernels and ``SPICE.db``
-included, at ``https://storage.googleapis.com/rms-node-oops-resources``, a URL that
-``OOPS_RESOURCES`` can name directly.
 
 The three hosts share one set of kernels, which they select from the database once, for
 the mission from 1997 October 1 through 2017 October 1:
