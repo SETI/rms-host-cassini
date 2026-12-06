@@ -199,7 +199,7 @@ regex = "[a-zA-Z]+"
 # `indx` is the deliberate spelling for index-row variables throughout the hosts.
 ignore-words-list = "indx"
 # *.egg-info holds the build metadata, whose commit hashes can read as misspellings.
-skip = "*.egg-info,*/.git/*,*/_build/*,*/venv/*,*/.venv/*,*.lock,*.png,*.jpg,*.svg"
+skip = "*.egg-info,*/.git/*,*/_build/*,*/venv/*,*/.venv/*,*.lock,*.png,*.jpg,*.svg,*/_version.py"
 
 [tool.pymarkdown.extensions.front-matter]
 # The rules and skills under .claude/ open with a YAML front-matter block, which would
