@@ -2,7 +2,7 @@
 Appendix: Early Cruise ISS Images
 ==================================
 
-The first 1250 images of volume COISS_1001, from ``W1294561143_1`` of 1999 January 9 to
+The first 1250 images of the cruise, from ``W1294561143_1`` of 1999 January 9 to
 ``N1343357427_1`` of 2000 July 27, have VICAR headers that predate the PDS3 keywords,
 and labels that give a wrong start count of the spacecraft clock. The host makes the
 metadata of these images match the rest. The next image, ``N1347928997_3`` of 2000
@@ -86,6 +86,6 @@ The time of an exposure
 
 The time of an image comes from ``IMAGE_TIME`` and ``START_TIME``, never from the clock
 counts (see :doc:`user_guide_geometry`). With the shutter enabled, the exposure ends at
-``IMAGE_TIME``. In 427 of these images with the shutter enabled, such as
-``W1294561143_1``, the label gives a ``START_TIME`` equal to ``IMAGE_TIME``, which the
-host does not use for them.
+``IMAGE_TIME``. In these images with the shutter enabled, such as ``W1294561143_1``,
+the label can give a ``START_TIME`` equal to ``IMAGE_TIME``, which the host does not
+use for them.

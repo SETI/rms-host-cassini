@@ -52,7 +52,7 @@ as a VICAR file. The parsed content may be a :class:`~pdsparser.Pds3Label`, a
 
 The host always reads the array where the VICAR file's own header places it, and never
 at the record that the label's ``^IMAGE`` pointer gives, because that record is one too
-early in every calibrated label and in 437 of the 8,024 raw labels of COISS_1006. The
+early in a calibrated label and in some raw labels. The
 array must have the lines and samples that the label's ``IMAGE`` object gives.
 
 UVIS

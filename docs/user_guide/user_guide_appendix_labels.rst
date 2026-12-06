@@ -2,7 +2,7 @@
 Appendix: Corrections to Label Text
 ===================================
 
-Some PDS3 labels of the Cassini archive hold text that the strict method of the PDS3
+Some PDS3 labels of Cassini products hold text that the strict method of the PDS3
 label parser refuses. Each host corrects these defects in the text of a product label
 before it parses it, so that every current label of its instrument parses with the
 strict method. A correction changes only the text that has the defect, and a label
@@ -13,15 +13,11 @@ supplement are never corrected.
 label as it is written, it parses it again with each host's corrections, and the host
 whose corrections make the label readable, and that then recognizes it, reads the file.
 
-The count given for each correction below is the number of current labels whose first
-defect is that one, in a scan of all of them; a label can have more than one defect.
-
 ISS
 ===
 
 A pointer to a file in the volume's label directory, given as a path
-    232,524 raw labels of the COISS_2xxx volumes, such as ``N1601512976_1.LBL`` of
-    COISS_2049, give such a pointer, which PDS3 does not allow, and many give three:
+    A raw label can give such a pointer, which PDS3 does not allow, and can give three:
 
     .. code-block:: text
 
@@ -33,8 +29,7 @@ A pointer to a file in the volume's label directory, given as a path
     directory.
 
 A blank in place of the leading zero of a day
-    110,185 calibrated labels of the COISS_2xxx volumes, such as
-    ``N1454725799_1_CALIB.LBL`` of COISS_2001, write the creation time this way:
+    A calibrated label can write the creation time this way:
 
     .. code-block:: text
 
@@ -43,8 +38,7 @@ A blank in place of the leading zero of a day
     The host writes the zero.
 
 An unquoted N/A
-    133 raw and 133 calibrated labels of the COISS_2xxx volumes, such as
-    ``N1463528225_2.LBL`` of COISS_2002, give:
+    A label can give:
 
     .. code-block:: text
 
@@ -53,9 +47,8 @@ An unquoted N/A
     The host quotes it, as ``"N/A"``.
 
 The second line of a raw description after a calibrated description
-    54 calibrated labels, 50 of the COISS_2xxx volumes and 4 of the COISS_1xxx volumes,
-    such as ``N1431946322_3_CALIB.LBL`` of COISS_1008, hold a line of the raw label's
-    two-line ``DESCRIPTION`` after the closing quote of the calibrated ``DESCRIPTION``:
+    A calibrated label can hold a line of the raw label's two-line ``DESCRIPTION``
+    after the closing quote of the calibrated ``DESCRIPTION``:
 
     .. code-block:: text
 
@@ -66,9 +59,8 @@ The second line of a raw description after a calibrated description
     The host deletes the line.
 
 The raw description as a second string after a calibrated description
-    168 calibrated labels of the COISS_2xxx volumes, such as
-    ``N1640662528_3_CALIB.LBL`` of COISS_2059, hold the raw label's description as a
-    second quoted string after the closing quote of the calibrated ``DESCRIPTION``:
+    A calibrated label can hold the raw label's description as a second quoted string
+    after the closing quote of the calibrated ``DESCRIPTION``:
 
     .. code-block:: text
 
@@ -80,8 +72,7 @@ The raw description as a second string after a calibrated description
     The host joins the two strings into one.
 
 The day number 000
-    The raw and calibrated labels of ``N1444745852_1`` in COISS_1008 give a date whose
-    day number no calendar has:
+    A label can give a date whose day number no calendar has:
 
     .. code-block:: text
 
@@ -93,8 +84,7 @@ UVIS
 ====
 
 A comma after a number at the end of a line
-    Two labels of COUVIS_0042, ``FUV2013_069_22_35.LBL`` and ``HSP2013_069_22_34.LBL``,
-    end a line this way:
+    A label can end a line this way:
 
     .. code-block:: text
 
@@ -106,7 +96,7 @@ VIMS
 ====
 
 An unquoted N/A inside a set
-    189,658 labels, such as ``v1295207538_1.lbl`` of COVIMS_0001, give:
+    A label can give:
 
     .. code-block:: text
 
@@ -115,8 +105,7 @@ An unquoted N/A inside a set
     The host quotes it, as ``"N/A"``.
 
 A comment that continues onto the next line
-    76,403 labels, such as ``v1481842120_1_048.lbl`` of COVIMS_0005, open a comment on
-    the line of a value and close it on the next line, which no PDS3 parser accepts,
+    A label can open a comment on the line of a value and close it on the next line, which no PDS3 parser accepts,
     because a PDS3 comment ends on the line where it starts:
 
     .. code-block:: text

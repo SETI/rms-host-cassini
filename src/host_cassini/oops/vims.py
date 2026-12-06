@@ -116,19 +116,15 @@ _CORE_ITEMS_FROM_MODE = {'POINT'      : (1, _INDEX_BANDS, 64),
 
 # The corrections to the text of a VIMS product label, as (pattern, replacement), which
 # CassiniVIMS._correct_label_text applies before the parser reads the label. Each is for
-# a defect that the strict parser refuses in the current archive, and changes only the
-# text that has the defect. The count given for each is the number of current labels, in
-# a scan of all of them, whose first defect under strict is that one; a label can have
-# more than one defect.
+# a defect that the strict parser refuses, and changes only the text that has the
+# defect.
 _LABEL_CORRECTIONS = (
-    # An unquoted N/A inside a set, in 189,658 labels, such as v1295207538_1.lbl of
-    # COVIMS_0001:
+    # An unquoted N/A inside a set:
     #     GAIN_MODE_ID                     = (N/A, LOW)
     # The N/A is quoted.
     (r'(?<=[(,])([ \t]*)N/A(?=[ \t]*[,)])', r'\1"N/A"'),
     # A comment that opens on the line of a value and closes on the next line, which no
-    # PDS3 parser accepts, because a PDS3 comment ends on the line where it starts, in
-    # 76,403 labels, such as v1481842120_1_048.lbl of COVIMS_0005:
+    # PDS3 parser accepts, because a PDS3 comment ends on the line where it starts:
     #     SNAPSHOT_MODE_FLAG               = OFF/* IR high resolution,
     #                                          IR low resolution, Visible (degree K) */
     # The two lines of the comment are joined.
@@ -271,9 +267,8 @@ class CassiniVIMS(oops.Host):
 
     # The order of the supplements is SETI/rms-data-projects#257 item 1.
     #
-    #: The supplements of 25 of the 95 VIMS metadata indexes list the cubes in another
-    #: order than the index, as much as 28,990 rows away, so each index row is paired
-    #: with the supplement row for the same cube.
+    #: A supplement can list the cubes in another order than the index, so each index row
+    #: is paired with the supplement row for the same cube.
     MERGE_SUPPLEMENT_BY_FILE = True
 
     #: The VIMS index gives each cube's file in the columns VOLUME_ID, PATH_NAME and
@@ -1265,7 +1260,7 @@ class CassiniVIMS(oops.Host):
             float: The time in seconds TDB.
         """
 
-        # Read as ticks, the fraction made COVIMS_0030 v1596456719_1 start 2.565 s late
+        # Read as ticks, the fraction would make a cube start seconds late
         whole = int(np.floor(sclock))
         return _tdb_from_sclk(f'{whole}.000') + (float(sclock) - whole)
 

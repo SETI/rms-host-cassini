@@ -30,7 +30,7 @@ The host first writes the VICAR header's values in the forms and types that the 
 labels give them: ``IMAGE_NUMBER`` as text, ``IMAGE_OBSERVATION_TYPE`` as a set, a
 single ``OPTICS_TEMPERATURE``, the front temperature, as the pair of it and None, and
 ``MISSION_PHASE_NAME`` with spaces in place of underscores. The VICAR headers of the
-first 1250 images of COISS_1001 use older keywords, which the host renames to the
+first 1250 images of the cruise use older keywords, which the host renames to the
 keywords of their labels (see :doc:`user_guide_appendix_cruise`).
 
 Where only one label gives an item, its value is used. Where both give it, the item

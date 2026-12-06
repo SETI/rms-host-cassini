@@ -160,9 +160,8 @@ _TARGET_NAME_REPAIRS = {
 _TARGET_STARS = {'FOMALHAUT', 'SPICA'}
 
 # The VICAR headers of the early cruise images, from 1999 to July 2000 (the first 1250
-# images of volume COISS_1001), predate the PDS3 keywords. Their keywords are renamed to
-# the PDS3 keywords that the archive's labels give the same values: VICAR name -> PDS3
-# name.
+# images of the cruise), predate the PDS3 keywords. Their keywords are renamed to the PDS3
+# keywords that the labels give the same values: VICAR name -> PDS3 name.
 _EARLY_VICAR_RENAMES = {
     'BIAS'                 : 'BIAS_STRIP_MEAN',
     'CALIB_LAMP_STATE_FLAG': 'CALIBRATION_LAMP_STATE_FLAG',
@@ -182,28 +181,26 @@ _EARLY_VICAR_INSTRUMENT_NAMES = {
 }
 
 # The keywords of the ISS labels and VICAR headers in which -999 is a fill value: the
-# back optics temperature of a camera with no back sensor (54 of 400 labels sampled on
-# 2026-11-19, and their headers), the COMPRESSION_RATIO (INST_CMPRS_RATIO) of the early
-# cruise headers, and the temperatures and rates of products whose headers were filled
-# with predictions, such as the DETECTOR_TEMPERATURE of -999 degrees C, below absolute
-# zero, in N1640662528_3_CALIB.LBL of calibrated/COISS_2059, whose DESCRIPTION says
-# "Predicted values used to populate header" (#10). None of them can be -999.
+# back optics temperature of a camera with no back sensor, the COMPRESSION_RATIO
+# (INST_CMPRS_RATIO) of the early cruise headers, and the temperatures and rates of
+# products whose headers were filled with predictions, such as a DETECTOR_TEMPERATURE of
+# -999 degrees C, below absolute zero, in a product whose DESCRIPTION says "Predicted
+# values used to populate header" (#10). None of them can be -999.
 _FILL_KEYWORDS = frozenset({'DETECTOR_TEMPERATURE', 'FILTER_TEMPERATURE',
                             'INSTRUMENT_DATA_RATE', 'INST_CMPRS_RATE', 'INST_CMPRS_RATIO',
                             'OPTICS_TEMPERATURE', 'SENSOR_HEAD_ELEC_TEMPERATURE'})
 
-# The image number of the last of the early cruise images, the first 1250 images of
-# COISS_1001, from W1294561143_1 (1999-01-09) to N1343357427_1 (2000-07-27). Their labels
+# The image number of the last of the early cruise images, the first 1250 images of the
+# cruise, from W1294561143_1 (1999-01-09) to N1343357427_1 (2000-07-27). Their labels
 # give a start count that is the stop count less the exposure in milliseconds counted as
 # seconds, and their headers give no start count. The next image, N1347928997_3
 # (2000-09-18), gives both counts correctly.
 _LAST_EARLY_CRUISE_IMAGE = 1343357427
 
 # The clock counts of the index rows, which the tables write with their trailing zeros
-# dropped, such as "1473199010.12" for the label's "1473199010.120"; 1,930 counts of the
-# ISS indexes are short, and each matches its label once padded on the right
-# (SETI/rms-data-projects#253 item 1). A count with three digits after the point is
-# unchanged.
+# dropped, such as "1473199010.12" for the label's "1473199010.120". A short count
+# matches its label once padded on the right (SETI/rms-data-projects#253 item 1). A count
+# with three digits after the point is unchanged.
 _INDEX_CLOCK_COUNTS = ('SPACECRAFT_CLOCK_START_COUNT', 'SPACECRAFT_CLOCK_STOP_COUNT')
 _SHORT_CLOCK_COUNT = re.compile(r'(\d+)(?:\.(\d{0,2}))?')
 
@@ -223,13 +220,11 @@ _OPTIONAL_SUBFIELDS = (
 _LABEL = 'label'
 _HEADER = 'header'
 
-# The source of each item on which the label and the header disagree in the archive. The
-# source is fixed for the item, the same for every image, and chosen for being right
-# where the two differ; the issue of label differences, #10, gives the counts and the
-# images on which the chosen source is wrong. The evidence covers 3,399 products. An item
-# not listed takes the label, the archive's curated description of the product. A value
-# that is missing from the chosen source, as a null value or the fill value, is taken
-# from the other.
+# The source of each item on which the label and the header disagree. The source is fixed
+# for the item, the same for every image, and chosen for being right where the two differ
+# (#10). An item not listed takes the label, the curated description of the product. A
+# value that is missing from the chosen source, as a null value or the fill value, is
+# taken from the other.
 _RESOLUTION_RULES = {
     # Label: every differing label value is a float32 printed to 6 decimal places, and the
     # header's is that float32 rounded to 6 significant digits (#10)
@@ -249,8 +244,8 @@ _RESOLUTION_RULES = {
     # Label: the front and back temperatures as PDS3 defines the item. The cruise headers
     # give the front temperature alone, which their labels round to 5 digits (#10)
     'OPTICS_TEMPERATURE'          : _LABEL,
-    # Label: the cruise headers carry an older data set name; the COISS_1001 catalog and
-    # volume description give the label's (#10)
+    # Label: the cruise headers carry an older data set name; the data set catalog gives
+    # the label's (#10)
     'DATA_SET_ID'                 : _LABEL,
     # Label: the cruise headers say "CASSINI"; the catalog says "CASSINI-HUYGENS" (#10)
     'MISSION_NAME'                : _LABEL,
@@ -276,46 +271,38 @@ _RESOLUTION_RULES = {
 
 # The corrections to the text of an ISS product label, as (pattern, replacement), which
 # CassiniISS._correct_label_text applies before the parser reads the label. Each is for
-# a defect that the strict parser refuses in the current archive, and changes only the
-# text that has the defect. The count given for each is the number of current labels, in
-# a scan of all of them, whose first defect under strict is that one; a label can have
-# more than one defect.
+# a defect that the strict parser refuses, and changes only the text that has the
+# defect.
 _LABEL_CORRECTIONS = (
     # A pointer that names a file in the volume's label directory by a path, which PDS3
-    # does not allow, in 232,524 raw COISS_2xxx labels, such as N1601512976_1.LBL of
-    # COISS_2049, many of which give three:
+    # does not allow, in a raw label, which can give three:
     #     ^DESCRIPTION = "../../label/vicar2.txt"
     #     ^STRUCTURE = "../../label/tlmtab.fmt"
     #     ^LINE_PREFIX_STRUCTURE = "../../label/prefix3.fmt"
     # The file name is kept, which PDS3 looks for in the volume's label directory too.
     (r'(\^[A-Z_]+ = ")\.\./\.\./label/', r'\1'),
-    # A blank in place of the leading zero of a day, in 110,185 calibrated COISS_2xxx
-    # labels, such as N1454725799_1_CALIB.LBL of COISS_2001:
+    # A blank in place of the leading zero of a day, in a calibrated label:
     #     PRODUCT_CREATION_TIME = 2019-06- 9T09:58:43
     (r'(PRODUCT_CREATION_TIME = \d{4}-\d\d-) (\d)', r'\g<1>0\2'),
-    # An unquoted N/A, in 133 raw and 133 calibrated COISS_2xxx labels, such as
-    # N1463528225_2.LBL of COISS_2002:
+    # An unquoted N/A:
     #     MISSING_LINES = N/A
     (r'(MISSING_LINES = )N/A', r'\1"N/A"'),
     # The second line of the raw label's two-line DESCRIPTION, left after the closing
-    # quote of the calibrated DESCRIPTION, in 54 calibrated labels (50 COISS_2xxx and 4
-    # COISS_1xxx), such as N1431946322_3_CALIB.LBL of COISS_1008:
+    # quote of the calibrated DESCRIPTION:
     #       CALIBRATION_STAGE = '10'
     #     "
     #           header. Finalized using N1431946322_2.IMG."
     # The orphan line is deleted.
     (r'(\n"\n)[ \t]+[^"\n]*"[ \t]*\n', r'\1'),
     # The raw label's description as a second quoted string after the closing quote of
-    # the calibrated DESCRIPTION, in 168 calibrated COISS_2xxx labels, such as
-    # N1640662528_3_CALIB.LBL of COISS_2059:
+    # the calibrated DESCRIPTION:
     #       CALIBRATION_STAGE = '10'
     #     "
     #         "Extended header missing. Predicted values used to populate
     #         header.DSN gap truncation. Finalized using N1640662528_2.IMG."
     # The two strings are joined into one.
     (r'\n"(\n[ \t]+)"', r'\1'),
-    # The day number 000, which no calendar has, in the raw and calibrated labels of
-    # N1444745852_1 in COISS_1008:
+    # The day number 000, which no calendar has:
     #     EARTH_RECEIVED_START_TIME = 0000-000T00:00:00.000
     # The value is quoted, so that it is read as text.
     (r'(EARTH_RECEIVED_START_TIME = )(\d{4}-000T[\d:.]+)', r'\1"\2"'),
@@ -389,7 +376,7 @@ class CassiniISS(oops.Host):
         The header's values are first written in the label's forms and types: IMAGE_NUMBER
         is text, IMAGE_OBSERVATION_TYPE is a set, a single OPTICS_TEMPERATURE is the pair
         of it and None, and MISSION_PHASE_NAME has spaces for underscores. The VICAR
-        headers of the early cruise images, the first 1250 of COISS_1001, which use older
+        headers of the early cruise images, the first 1250 of the cruise, which use older
         keywords, are given the names and spellings of their labels: INSTRUMENT_HOST_NAME
         "CASSINI ORBITER"; INSTRUMENT_NAME from INSTRUMENT_ID; FILTER_NAME, the pair of
         FILTER1_NAME and FILTER2_NAME; GAIN_MODE_ID spelled in full, such as "12 ELECTRONS
@@ -754,8 +741,8 @@ class CassiniISS(oops.Host):
 
         # With the shutter disabled, START_TIME, STOP_TIME and IMAGE_TIME all mark the
         # start of the exposure window, as the index labels define them; otherwise
-        # IMAGE_TIME is the close of the shutter. In 427 shutter-enabled COISS_1001
-        # frames, such as W1294561143_1, START_TIME equals IMAGE_TIME (#3).
+        # IMAGE_TIME is the close of the shutter. In the early cruise frames, such as
+        # W1294561143_1, START_TIME equals IMAGE_TIME even with the shutter enabled (#3).
         texp = dict_['EXPOSURE_DURATION'] / 1000.
         if dict_.get('SHUTTER_STATE_ID') == 'DISABLED':
             tstart = julian.tdb_from_iso(dict_['START_TIME'])
@@ -920,8 +907,8 @@ class CassiniISS(oops.Host):
         """
 
         # A VICAR header, given as content or read here with the loose VICAR reader,
-        # which reads the 33-character keyword UNEVEN_BIT_WEIGHT_CORRECTION_FLAG of
-        # calibrated COISS_1001 N1294562651_1_CALIB.IMG, refused by the strict one
+        # which reads a keyword of more than 32 characters, such as
+        # UNEVEN_BIT_WEIGHT_CORRECTION_FLAG, that the strict one refuses
         if isinstance(fileinfo, (VicarLabel, VicarImage)) or (
                 not isinstance(fileinfo, Pds3Label)
                 and FCPath(fileinfo).suffix.lower() != '.lbl'):
@@ -950,9 +937,7 @@ class CassiniISS(oops.Host):
             return (label, None, None, image_path)
 
         # The array is read through the VICAR file, never at the label's ^IMAGE offset,
-        # which is one record short in every calibrated label, such as
-        # N1777325846_1_CALIB.LBL of calibrated/COISS_2090, and in 437 of the 8,024 raw
-        # labels of COISS_1006, such as N1361112165_1.LBL (#6)
+        # which is one record short in a calibrated label and in some raw ones (#6)
         image = VicarImage(image_path, strict=False)
         data = image.data_2d
         shape = (label['IMAGE']['LINES'], label['IMAGE']['LINE_SAMPLES'])
@@ -966,7 +951,7 @@ class CassiniISS(oops.Host):
     def _correct_label_text(cls, text, filepath):
         """The text of a PDS3 label of an ISS image, with its known defects corrected.
 
-        Six defects of the archive's labels, each of which the "strict" parser refuses,
+        Six defects of the labels, each of which the "strict" parser refuses,
         are corrected: a pointer to a file in "../../label/", such as ^DESCRIPTION =
         "../../label/vicar2.txt", which keeps the file name alone; a
         PRODUCT_CREATION_TIME with a blank for the leading zero of its day, which gets

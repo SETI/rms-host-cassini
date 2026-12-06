@@ -27,8 +27,7 @@ _DETECTOR_LINES = 64
 # The length of one HDAC integration in milliseconds. An index row gives the sampling
 # interval of an HDAC time series only as DWELL_TIME, the number of integrations at each
 # filament level. SAMPLING_PARAMETER_INTERVAL in the product labels is 125 ms times
-# DWELL_TIME in 1,555 of 1,559 HDAC labels sampled across all 60 volumes (every 25th HDAC
-# row); the other 4, in COUVIS_0031 and COUVIS_0032, give DWELL_TIME 72 and 125 ms (#33).
+# DWELL_TIME (#33).
 _HDAC_INTEGRATION_MS = 125
 
 # The keys of the PDS3 objects of the three kinds of UVIS product, each a pointer to the
@@ -37,8 +36,7 @@ _PRODUCT_OBJECTS = ('QUBE', 'TIME_SERIES', 'SPECTRUM')
 
 # The correction to the text of a UVIS product label, as (pattern, replacement), which
 # CassiniUVIS._correct_label_text applies before the parser reads the label: a comma after
-# a number at the end of a line, which the strict parser refuses, in the 2 current labels
-# FUV2013_069_22_35.LBL and HSP2013_069_22_34.LBL of COUVIS_0042:
+# a number at the end of a line, which the strict parser refuses:
 #     RIGHT_ASCENSION           = 182.089,
 # The comma is deleted.
 _TRAILING_COMMA = (r'(?m)^([A-Z][A-Z0-9_]* *= *[-+]?[\d.]+),[ \t]*$', r'\1')
@@ -135,9 +133,8 @@ class CassiniUVIS(oops.Host):
 
     # The order of the supplements is SETI/rms-data-projects#255 item 1.
     #
-    #: The supplements of 54 of the 61 UVIS metadata indexes list the products in
-    #: another order than the index, as much as 1,455 rows away, so each index row is
-    #: paired with the supplement row for the same product.
+    #: A supplement can list the products in another order than the index, so each index
+    #: row is paired with the supplement row for the same product.
     MERGE_SUPPLEMENT_BY_FILE = True
 
     #: The UVIS index has no VOLUME_ID column; its FILE_NAME already begins with the
