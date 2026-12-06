@@ -78,7 +78,7 @@ pythonpath = [
   "src"
 ]
 testpaths = ["tests"]
-addopts = ["-n", "auto", "--cov=src/host_cassini", "--strict-markers", "--strict-config"]
+addopts = ["--cov=src/host_cassini", "--strict-markers", "--strict-config"]
 markers = []
 filterwarnings = [
   "error",
