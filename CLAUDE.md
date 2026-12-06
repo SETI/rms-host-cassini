@@ -2,10 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-`rms-host-cassini` is the Cassini host plug-in for `oops` (rms-oops). It is a port of
-`rms-oops/src/hosts/cassini/` to the newer `oops.Host` / `oops.host` API, part of splitting
-the mission hosts out of rms-oops (see the sibling `rms-host-galileo`). ISS, VIMS and UVIS
-are ported, each with both `from_file()` and `from_index()`.
+`rms-host-cassini` is the Cassini host plug-in for `oops` (rms-oops). It implements the
+`oops.Host` / `oops.host` API for the Cassini instruments, as one of the mission hosts
+that live outside rms-oops (see the sibling `rms-host-galileo`). ISS, VIMS and UVIS each
+have both `from_file()` and `from_index()`.
 
 ## Standards
 
@@ -44,13 +44,13 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
 - `docs/conf.py` resolves the short class names in docstrings (`FCPath`, `Observation`,
   ...) through intersphinx with `_SHORT_NAMES`. Add a name there when a nitpicky build
   reports a class from another RMS package.
-- Coverage must stay at or above 65% (`fail_under` in `pyproject.toml`, and the project and
-  patch targets in `codecov.yml`); it is at 100%, line and branch. The ubuntu /
+- Coverage must stay at 100%, line and branch (`fail_under` in `pyproject.toml`, and the
+  project and patch targets in `codecov.yml`). The ubuntu /
   Python 3.13 CI job uploads to Codecov and fails if the upload fails. The upload
   authenticates through GitHub OIDC (`use_oidc`), so it needs no `CODECOV_TOKEN` secret.
 - Tests never touch SPICE kernels or spicedb. `tests/oops/conftest.py` replaces them with
   fakes for every test, and gives each test its own copy of the oops path, frame and body
-  registries, so new tests get this automatically. A test that tracks a target with
+  registries, so every test gets this automatically. A test that tracks a target with
   `tracker` needs a registered body; the `saturn_path` fixture provides SATURN.
 
 ## Architecture gotchas
