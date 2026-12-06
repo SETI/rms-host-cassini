@@ -150,9 +150,6 @@ The dictionaries
     the cube's own label as its parser gives it, present only when the input is the
     cube.
 
-Times
-=====
-
 Every date and time is the text that the label or the header writes, character for
 character, in ``dict``, ``label_dict``, and ``header_dict`` alike, inside each object
 and list too, such as ``2005-016T13:01:59.864`` in a label, ``2005-016T13:01:59.864Z``

@@ -6,8 +6,8 @@ The hosts report each kind of failure with one exception class. The classes come
 OOPS, so code that reads products from several instruments or missions can catch them
 the same way.
 
-Reading a data file
-===================
+Reading an image file
+=====================
 
 The ``from_file`` method of every host raises:
 

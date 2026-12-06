@@ -1,6 +1,6 @@
-====================
-Reading a Data File
-====================
+=====================
+Reading an Image File
+=====================
 
 The ``from_file`` method of each host makes the OOPS observations of one product:
 
