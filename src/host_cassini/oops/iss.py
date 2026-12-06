@@ -1,6 +1,7 @@
 ##########################################################################################
 # host_cassini/oops/iss.py
 ##########################################################################################
+"""The host for the Cassini Imaging Science Subsystem (ISS) cameras."""
 
 import re
 
@@ -694,6 +695,8 @@ class CassiniISS(oops.Host):
 
         # Build each row's Snapshot when the iteration reaches it
         def snapshots():
+            """Generate the Snapshot, or the selection from it, of each filtered row."""
+
             for row_dict in rows:
                 row_dict = CassiniISS._padded_clock_counts(row_dict)
                 image_path = (str(row_dict['VOLUME_ID']) + '/'

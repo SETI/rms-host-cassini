@@ -8,6 +8,7 @@
 # The proper boundary is 1/64th larger along the line direction to account for the larger
 # pixel.
 ##########################################################################################
+"""The host for the Cassini Visual and Infrared Mapping Spectrometer (VIMS)."""
 
 import re
 
@@ -599,6 +600,8 @@ class CassiniVIMS(oops.Host):
 
         # Build each row's observations when the iteration reaches it
         def observations():
+            """Generate the observations of each filtered row."""
+
             for row_dict in rows:
                 image_path = (str(row_dict['VOLUME_ID']) + '/'
                               + str(row_dict['FILE_SPECIFICATION_NAME']))

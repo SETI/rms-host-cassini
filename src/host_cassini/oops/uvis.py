@@ -1,6 +1,7 @@
 ##########################################################################################
 # host_cassini/oops/uvis.py
 ##########################################################################################
+"""The host for the Cassini Ultraviolet Imaging Spectrograph (UVIS)."""
 
 import numbers
 import re
@@ -460,6 +461,8 @@ class CassiniUVIS(oops.Host):
 
         # Build each row's observations when the iteration reaches it
         def observations():
+            """Generate the observations of each filtered row."""
+
             for row_dict in rows:
                 image_path = (str(row_dict['VOLUME_ID']) + '/'
                               + str(row_dict['FILE_SPECIFICATION_NAME']))
