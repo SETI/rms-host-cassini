@@ -45,15 +45,14 @@ the mission from 1997 October 1 through 2017 October 1:
   ``CAS-SPK-RECONSTRUCTED``;
 - the C kernels, which give the pointing of the spacecraft: the reconstructed kernels of
   ``CAS-CK-RECONSTRUCTED``, the reconstructed kernels of the Jupiter flyby, from
-  ``CAS-CK-JUP``, the gapfill kernels of ``CAS-CK-GAPFILL``, and the C kernels of the
-  cruise.
+  ``CAS-CK-JUP``, the cruise kernels of ``CAS-CK-CRUISE``, which cover 1997 October 15
+  through 2004 January 1, and the gapfill kernels of ``CAS-CK-GAPFILL``.
 
-The database does not list the cruise C kernels, which cover 1997 October 15 through
-2004 January 1, so the hosts read them from fixed names in the ``Cassini/CK-cruise``
-directory of ``SPICE_PATH``, from ``97288_98002rc.bc`` through ``03363_04002ra.bc``.
-Where two C kernels cover the same time, the reconstructed kernels of the Jupiter flyby
-take precedence over the other reconstructed kernels, these take precedence over the
-cruise kernels, and every one of them takes precedence over the gapfill kernels.
+The database must list each of these four C kernel sets, or the hosts cannot be
+initialized with reconstructed pointing. Where two C kernels cover the same time, the reconstructed kernels of the
+Jupiter flyby take precedence over the other reconstructed kernels, these take
+precedence over the cruise kernels, and every one of them takes precedence over the
+gapfill kernels. Within a set, the kernel released later takes precedence.
 
 The hosts load the ephemerides of the spacecraft and the C kernels only as an
 observation needs them. They divide the mission into 240 equal parts of about a month,
@@ -131,11 +130,11 @@ opening the first product:
     A date, such as ``'2010-01-01'``, to use only the kernels that existed before it;
     None, the default, uses the latest kernels. It applies to the planetary kernels, the
     ephemerides of the spacecraft, the C kernels, the clock, frame, and instrument
-    kernels, and the instrument kernel that each host reads in its first call. The
-    cruise C kernels are the exception: they have no release date, so they are loaded
-    whatever the date. The gapfill C kernels have no release date in the kernel
-    database either, so when none of them was released by the date, every one of them
-    is loaded, as without a date. With the database as it is, that is always the case.
+    kernels, and the instrument kernel that each host reads in its first call. When
+    none of the cruise C kernels was released by the date, every one of them is
+    loaded, as without a date, and the same holds for the gapfill C kernels. The cruise
+    kernels were released in 2018 and the gapfill kernels from 2014 through 2018, so a
+    date during the mission loads every cruise kernel.
 
 The three hosts share these kernels, so the arguments of the first call to initialize
 any host decide them. A later call to ``initialize``, of the same host or of another,
