@@ -654,6 +654,9 @@ def _select_cks(name, asof, time=None):
     try:
         return spicedb.select_ck(-82, name=name, time=time, asof=asof)
     except ValueError:
+        # spicedb.select_ck() does not pass its redo argument on, so it never relaxes the
+        # date itself (SETI/rms-oops#266, fixed in the oops release that this host will
+        # require). Drop this retry once the host requires that release.
         # Without a date, this raises the same error again
         return spicedb.select_ck(-82, name=name, time=time)
 
