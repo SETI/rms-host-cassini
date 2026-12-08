@@ -195,8 +195,9 @@ class FakeSpiceDB:
         inst_kernels (list[FakeKernel]): Returned by `select_inst`.
         kernel_dict (dict): Returned by `as_dict`.
         used (list[str]): Returned by `used_basenames`.
-        undated (set[str]): The C kernel sets whose kernels have no release date, for
-            which `furnish_ck` given a date raises ValueError, as spicedb does.
+        released_later (set[str]): The C kernel sets released after every date that a
+            test gives, for which `select_ck` given a date raises ValueError, as spicedb
+            does when a date selects none of a set.
     """
 
     calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = field(default_factory=list)
@@ -206,7 +207,7 @@ class FakeSpiceDB:
         default_factory=lambda: [FakeKernel('cas_iss_v10.ti')])
     kernel_dict: dict[str, Any] = field(default_factory=ik_dict)
     used: list[str] = field(default_factory=lambda: ['cas_v43.tf', 'cas_iss_v10.ti'])
-    undated: set[str] = field(default_factory=set)
+    released_later: set[str] = field(default_factory=set)
 
     def _record(self, func: str, /, *args: Any, **kwargs: Any) -> None:
         self.calls.append((func, args, kwargs))
@@ -239,17 +240,13 @@ class FakeSpiceDB:
 
     def select_ck(self, *args: Any, **kwargs: Any) -> list[FakeKernel]:
         self._record('select_ck', *args, **kwargs)
+        if kwargs.get('asof') is not None and kwargs['name'] in self.released_later:
+            raise ValueError('no results found matching query')
         return self.ck_kernels.get(kwargs['name'], [])
 
     def select_inst(self, *args: Any, **kwargs: Any) -> list[FakeKernel]:
         self._record('select_inst', *args, **kwargs)
         return self.inst_kernels
-
-    def furnish_ck(self, *args: Any, **kwargs: Any) -> list[str]:
-        self._record('furnish_ck', *args, **kwargs)
-        if kwargs.get('asof') is not None and kwargs.get('name') in self.undated:
-            raise ValueError('no results found matching query')
-        return []
 
     def furnish_inst(self, *args: Any, **kwargs: Any) -> list[str]:
         self._record('furnish_inst', *args, **kwargs)
@@ -273,8 +270,8 @@ class FakeSpiceDB:
 
 
 _SPICEDB_FUNCTIONS = ('open_db', 'close_db', 'select_spk', 'select_ck', 'select_inst',
-                      'furnish_ck', 'furnish_inst', 'furnish_kernels', 'as_dict',
-                      'as_names', 'used_basenames')
+                      'furnish_inst', 'furnish_kernels', 'as_dict', 'as_names',
+                      'used_basenames')
 
 
 @dataclass

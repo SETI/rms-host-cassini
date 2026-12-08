@@ -1221,10 +1221,9 @@ class CassiniISS(oops.Host):
                 gets 6 added; the list given is not changed.
             asof (str, optional): Only use SPICE kernels that existed before this date;
                 None to ignore. The date also chooses the instrument kernel that the
-                fields of view come from. The cruise C kernels are the exception: they
-                have no release date, so they are loaded whatever the date. The gapfill
-                C kernels have no release date in the SPICE database either, so when
-                none of them was released by the date, every one is loaded.
+                fields of view come from. When none of the cruise C kernels, or none of
+                the gapfill C kernels, was released by the date, every kernel of that
+                set is loaded, as without a date.
             spk (str, optional): The set of SP kernels to load, 'reconstructed' or
                 'predicted' (case-insensitive); 'none' to load no SP kernels
                 automatically, leaving their handling to the caller.

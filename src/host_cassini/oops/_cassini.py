@@ -36,53 +36,6 @@ _POINTING_SUBFIELDS = {
     'spice_frame_is_frozen': False,
 }
 
-# The cruise C kernels, in Cassini/CK-cruise/ under the SPICE resources directory, each
-# with the start and stop of its coverage, from ckcov. The SPICE database lists none of
-# them, and it is never changed, so without this table no cruise image outside the
-# Jupiter flyby has pointing (issue 42). The table goes when the kernel database is
-# replaced. The files are listed by start time, so that a later one is furnished after,
-# and takes precedence over, an earlier one that it overlaps. No release date is known
-# for them, so the asof date of initialize() never leaves one out.
-_CRUISE_CK_DIRECTORY = 'Cassini/CK-cruise/'
-_CRUISE_CKS = (
-    ('97288_98002rc.bc', '1997-10-15T00:01:15.375', '1998-01-02T00:56:56.743'),
-    ('98002_98091rc.bc', '1998-01-02T00:56:56.743', '1998-04-01T00:04:10.096'),
-    ('98091_98185rc.bc', '1998-04-01T00:04:10.096', '1998-07-04T12:00:32.369'),
-    ('98185_98279rc.bc', '1998-07-04T12:00:32.369', '1998-10-06T00:10:58.052'),
-    ('98279_99001rc.bc', '1998-10-06T00:10:58.052', '1999-01-01T00:00:02.445'),
-    ('99001_99093rc.bc', '1999-01-01T00:00:02.445', '1999-04-03T04:03:13.494'),
-    ('99093_99182rc.bc', '1999-04-03T04:03:13.494', '1999-07-01T00:00:27.021'),
-    ('99182_99274rc.bc', '1999-07-01T00:00:27.021', '1999-10-01T00:04:36.747'),
-    ('99274_00001rc.bc', '1999-10-01T00:04:36.747', '2000-01-01T02:09:34.947'),
-    ('00001_00092rc.bc', '2000-01-01T02:09:34.947', '2000-04-01T00:00:03.152'),
-    ('00092_00183rc.bc', '2000-04-01T00:00:03.152', '2000-07-01T00:00:03.362'),
-    ('00183_00275rc.bc', '2000-07-01T00:00:03.362', '2000-10-01T00:00:01.695'),
-    ('00275_01001rc.bc', '2000-10-01T00:00:01.695', '2001-01-01T02:39:40.851'),
-    ('01001_01091rc.bc', '2001-01-01T02:39:40.851', '2001-04-01T00:00:03.117'),
-    ('01091_01182rc.bc', '2001-04-01T00:00:03.117', '2001-07-01T00:00:04.053'),
-    ('01182_01274rc.bc', '2001-07-01T00:00:04.053', '2001-10-01T00:00:03.826'),
-    ('01274_02001rc.bc', '2001-10-01T00:00:03.826', '2002-01-01T00:00:03.986'),
-    ('02001_02091rc.bc', '2002-01-01T00:00:03.986', '2002-04-01T00:00:01.067'),
-    ('02091_02182rc.bc', '2002-04-01T00:00:01.067', '2002-07-01T00:00:01.346'),
-    ('02182_02274rc.bc', '2002-07-01T00:00:01.346', '2002-10-01T00:00:01.236'),
-    ('02274_03001rc.bc', '2002-10-01T00:00:01.236', '2003-01-01T00:00:01.191'),
-    ('03001_03091rc.bc', '2003-01-01T00:00:01.191', '2003-04-01T00:00:02.212'),
-    ('03091_03182rc.bc', '2003-04-01T00:00:02.212', '2003-07-01T00:00:01.770'),
-    ('03182_03274rc.bc', '2003-07-01T00:00:01.770', '2003-10-01T00:00:01.872'),
-    ('03274_04001rc.bc', '2003-10-01T00:00:01.872', '2004-01-01T00:00:02.006'),
-    ('03313_03323ra.bc', '2003-11-09T00:00:03.891', '2003-11-18T23:59:58.009'),
-    ('03323_03333ra.bc', '2003-11-19T00:00:02.009', '2003-11-28T23:59:56.377'),
-    ('03333_03343ra.bc', '2003-11-29T00:00:00.377', '2003-12-07T05:40:19.728'),
-    ('03343_03353ra.bc', '2003-12-09T03:46:54.643', '2003-12-18T23:56:45.331'),
-    ('03353_03363ra.bc', '2003-12-19T00:14:33.324', '2003-12-28T23:59:59.695'),
-    ('03363_04002ra.bc', '2003-12-29T00:00:03.695', '2004-01-01T23:59:57.442'),
-)
-
-# The kernel set name and load priority given to the cruise C kernels, below the 100 of
-# CAS-CK-RECONSTRUCTED in the SPICE database
-_CRUISE_CK_NAME = 'CAS-CK-CRUISE'
-_CRUISE_CK_PRIORITY = 90
-
 
 class _Cassini:
     """An instance-free class to hold Cassini-specific parameters.
@@ -177,11 +130,9 @@ class _Cassini:
                 from Saturn's, so a number or a list without 6, an empty list included,
                 gets 6 added; the list given is not changed.
             asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore. The cruise C kernels of `_CRUISE_CKS` are the exception:
-                neither the table nor the SPICE database gives them a release date, so
-                they are loaded whatever the date. The gapfill CKs are chosen by the date
-                too, but the SPICE database gives them no release date, so when none of
-                them was released by the date, every one is loaded, as without a date.
+                None to ignore. When none of the cruise C kernels, or none of the gapfill
+                CKs, was released by the date, every kernel of that set is loaded, as
+                without a date.
             mst_pck (bool, optional): True to include MST PCKs, which update the rotation
                 models for some of the small moons.
             irregulars (bool, optional): True to include the irregular satellites; False
@@ -235,11 +186,14 @@ class _Cassini:
                                         time=(_Cassini.START_TIME, _Cassini.STOP_TIME),
                                         asof=asof)
 
-            # The reconstructed C kernels of the Jupiter flyby are a set of their own. The
-            # cruise C kernels come first, so that reconstructed pointing, furnished after
-            # them, takes precedence where both cover a time, as late in 2003.
+            # The cruise C kernels and the reconstructed C kernels of the Jupiter flyby
+            # are sets of their own. The cruise C kernels come first, so that
+            # reconstructed pointing, furnished after them, takes precedence where both
+            # cover a time, as late in 2003.
             if ck == 'RECONSTRUCTED':
-                kernels = (_cruise_kernels() + kernels
+                kernels = (_select_cks('CAS-CK-CRUISE', asof,
+                                       time=(_Cassini.START_TIME, _Cassini.STOP_TIME))
+                           + kernels
                            + spicedb.select_ck(-82, name='CAS-CK-JUP',
                                                time=(_Cassini.START_TIME,
                                                      _Cassini.STOP_TIME),
@@ -250,7 +204,7 @@ class _Cassini:
 
         # Load extra kernels if necessary
         if gapfill and ck not in ('PREDICTED', 'NONE'):
-            _furnish_gapfill_cks(asof)
+            spicedb.furnish_kernels(_select_cks('CAS-CK-GAPFILL', asof))
 
         spicedb.close_db()
 
@@ -674,38 +628,33 @@ def _metadata_subfields(meta):
     return subfields
 
 
-def _cruise_kernels():
-    """The cruise C kernels, as kernel information for the monthly kernel lists.
+def _select_cks(name, asof, time=None):
+    """The Cassini C kernels of a kernel set in the SPICE database, released by a date.
 
-    Returns:
-        list[KernelInfo]: One for each entry of `_CRUISE_CKS`, in table order, named for
-        its file in `_CRUISE_CK_DIRECTORY`, which spicedb resolves against the root of
-        the SPICE resources, as it does every file named in the SPICE database.
-    """
-
-    return [spicedb.KernelInfo([_CRUISE_CK_NAME, None, 'CK', _CRUISE_CK_DIRECTORY + name,
-                                start, stop, None, _CASSINI_SCLK, _CRUISE_CK_PRIORITY,
-                                None])
-            for (name, start, stop) in _CRUISE_CKS]
-
-
-def _furnish_gapfill_cks(asof):
-    """Furnish the gapfill C kernels, CAS-CK-GAPFILL, released by a date.
-
-    The SPICE database gives every gapfill kernel a NULL release date, which no date
-    selects, and spicedb.furnish_ck() raises ValueError rather than relaxing the date
-    when the date selects nothing. Every gapfill kernel is then furnished, as without a
-    date, as spicedb itself does for the kernel types whose selection it relaxes.
+    For SP kernels, spicedb drops a date that selects nothing and selects as without it,
+    but spicedb.select_ck() raises ValueError instead. This follows the SP kernel rule:
+    when the date selects none of the set, every kernel of the set is selected, as
+    without a date. The SPICE database dates the cruise C kernels in 2018 and the gapfill
+    C kernels from 2014 on, so an earlier date selects none of them.
 
     Parameters:
-        asof (str | None): Furnish only the kernels released by this date; None for all.
+        name (str): The kernel set name, such as "CAS-CK-CRUISE".
+        asof (str | None): Select only the kernels released by this date; None for all.
+        time (tuple[str, str] | None): The start and stop of the time range that the
+            kernels must cover; None for all times.
+
+    Returns:
+        list[KernelInfo]: The selected kernels, in load order.
+
+    Raises:
+        ValueError: If the SPICE database lists no kernel of the set within `time`.
     """
 
     try:
-        spicedb.furnish_ck(-82, name='CAS-CK-GAPFILL', asof=asof)
+        return spicedb.select_ck(-82, name=name, time=time, asof=asof)
     except ValueError:
         # Without a date, this raises the same error again
-        spicedb.furnish_ck(-82, name='CAS-CK-GAPFILL')
+        return spicedb.select_ck(-82, name=name, time=time)
 
 
 def _tdb_from_sclk(count):

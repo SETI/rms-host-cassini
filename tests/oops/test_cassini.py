@@ -3,7 +3,6 @@
 ##########################################################################################
 """Tests for the mission-level support in host_cassini.oops._cassini."""
 
-import pathlib
 import re
 from typing import Any
 
@@ -20,11 +19,10 @@ from oops.host import HostFormatError, VicarHostError, WrongHostError
 from pdsparser import Pds3Label
 from vicar import VicarError
 
-from host_cassini.oops._cassini import (_Cassini, _cassini_obs_id_code, _cruise_kernels,
-                                        _file_errors, _fix_cassini_ring_target, _is_null,
-                                        _label_dict, _metadata_subfields,
-                                        _pds3_options_with_defaults, _sclk_from_tdb,
-                                        _tdb_from_sclk, _without_nulls)
+from host_cassini.oops._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
+                                        _fix_cassini_ring_target, _is_null, _label_dict,
+                                        _metadata_subfields, _pds3_options_with_defaults,
+                                        _sclk_from_tdb, _tdb_from_sclk, _without_nulls)
 
 ##########################################################################################
 # Mission constants
@@ -279,12 +277,13 @@ def test_initialize_defines_the_cassini_path(fake_spice: FakeSpice) -> None:
 @pytest.mark.parametrize(('kind', 'select', 'option', 'sets'), [
     ('spk', 'select_spk', 'reconstructed', ['CAS-SPK-RECONSTRUCTED']),
     ('spk', 'select_spk', 'Predicted', ['CAS-SPK-PREDICTED']),
-    ('ck', 'select_ck', 'reconstructed', ['CAS-CK-RECONSTRUCTED', 'CAS-CK-JUP']),
+    ('ck', 'select_ck', 'reconstructed',
+     ['CAS-CK-RECONSTRUCTED', 'CAS-CK-CRUISE', 'CAS-CK-JUP']),
     ('ck', 'select_ck', 'Predicted', ['CAS-CK-PREDICTED']),
 ], ids=['spk-reconstructed', 'spk-predicted', 'ck-reconstructed', 'ck-predicted'])
 def test_initialize_selects_kernel_sets(fake_spicedb: FakeSpiceDB, kind: str, select: str,
                                         option: str, sets: list[str]) -> None:
-    _Cassini.initialize(asof='2020-01-01', **{kind: option})
+    _Cassini.initialize(asof='2020-01-01', gapfill=False, **{kind: option})
     assert fake_spicedb.named(select) == [
         ((-82,), {'name': name, 'time': ('1997-10-01', '2017-10-01'),
                   'asof': '2020-01-01'})
@@ -317,8 +316,16 @@ def test_initialize_none_marks_every_month_loaded(kind: str) -> None:
     assert all(entry == [] for entry in getattr(_Cassini, kind + '_LIST'))
 
 
+_GAPFILL = FakeKernel('Cassini/CK-gapfill/10001_11001pa_gapfill_v14.bc')
+
+
+def _gapfill_selections(fake_spicedb: FakeSpiceDB) -> list[dict[str, Any]]:
+    return [kwargs for (_, kwargs) in fake_spicedb.named('select_ck')
+            if kwargs['name'] == 'CAS-CK-GAPFILL']
+
+
 @pytest.mark.parametrize(('ck', 'gapfill', 'expected'), [
-    ('reconstructed', True, [((-82,), {'name': 'CAS-CK-GAPFILL', 'asof': None})]),
+    ('reconstructed', True, [{'name': 'CAS-CK-GAPFILL', 'time': None, 'asof': None}]),
     ('reconstructed', False, []),
     ('predicted', True, []),
     ('none', True, []),
@@ -326,21 +333,29 @@ def test_initialize_none_marks_every_month_loaded(kind: str) -> None:
 def test_initialize_gapfill(fake_spicedb: FakeSpiceDB, ck: str, gapfill: bool,
                             expected: list[Any]) -> None:
     _Cassini.initialize(ck=ck, gapfill=gapfill)
-    assert fake_spicedb.named('furnish_ck') == expected
+    assert _gapfill_selections(fake_spicedb) == expected
+
+
+def test_initialize_furnishes_the_gapfill_cks(fake_spicedb: FakeSpiceDB) -> None:
+    fake_spicedb.ck_kernels = {'CAS-CK-GAPFILL': [_GAPFILL]}
+    _Cassini.initialize()
+    assert fake_spicedb.furnished() == [_GAPFILL.filespec]
 
 
 def test_initialize_chooses_gapfill_cks_by_date(fake_spicedb: FakeSpiceDB) -> None:
-    _Cassini.initialize(asof='2010-01-01')
-    assert fake_spicedb.named('furnish_ck') == [
-        ((-82,), {'name': 'CAS-CK-GAPFILL', 'asof': '2010-01-01'})]
+    _Cassini.initialize(asof='2016-01-01')
+    assert _gapfill_selections(fake_spicedb) == [
+        {'name': 'CAS-CK-GAPFILL', 'time': None, 'asof': '2016-01-01'}]
 
 
-def test_initialize_loads_every_gapfill_ck_when_none_has_a_date(
+def test_initialize_loads_every_gapfill_ck_when_the_date_selects_none(
         fake_spicedb: FakeSpiceDB) -> None:
-    # The SPICE database gives the gapfill kernels no release date, which no date selects
-    fake_spicedb.undated = {'CAS-CK-GAPFILL'}
+    fake_spicedb.ck_kernels = {'CAS-CK-GAPFILL': [_GAPFILL]}
+    fake_spicedb.released_later = {'CAS-CK-GAPFILL'}
     _Cassini.initialize(asof='2010-01-01')
-    assert fake_spicedb.named('furnish_ck')[-1] == ((-82,), {'name': 'CAS-CK-GAPFILL'})
+    assert _gapfill_selections(fake_spicedb)[-1] == {'name': 'CAS-CK-GAPFILL',
+                                                     'time': None}
+    assert fake_spicedb.furnished() == [_GAPFILL.filespec]
 
 
 def test_initialize_opens_and_closes_the_database(fake_spicedb: FakeSpiceDB) -> None:
@@ -611,70 +626,93 @@ def _filespecs(kernels: list[Any]) -> list[str]:
 
 
 _CRUISE_MID_1999 = _month_of('1999-02-15T00:00:00')    # 99001_99093rc.bc alone
+_CRUISE_1999 = FakeKernel('Cassini/CK-cruise/99001_99093rc.bc',
+                          '1999-01-01T00:00:02', '1999-04-03T04:03:14')
+_CRUISE_KERNELS = [
+    _CRUISE_1999,
+    FakeKernel('Cassini/CK-cruise/03182_03274rc.bc',
+               '2003-07-01T00:00:01', '2003-10-01T00:00:02'),
+    FakeKernel('Cassini/CK-cruise/03274_04001rc.bc',
+               '2003-10-01T00:00:01', '2004-01-01T00:00:03'),
+]
 _RECONSTRUCTED_2003 = kernel_for_months('Cassini/CK-reconstructed/03236_04002ra.bc',
                                         _month_of('2003-08-24T12:00:00') + 0.1,
                                         _month_of('2004-01-02T12:00:00') + 0.1)
 
 
-def test_cruise_kernels_are_listed_in_their_directory() -> None:
-    kernels = _cruise_kernels()
-    assert len(kernels) == 31
-    assert kernels[0].filespec == 'Cassini/CK-cruise/97288_98002rc.bc'
+def _with_cruise_kernels(fake_spicedb: FakeSpiceDB) -> None:
+    # The cruise C kernels and the reconstructed kernel of late 2003 in the database
+    fake_spicedb.ck_kernels = {'CAS-CK-CRUISE': _CRUISE_KERNELS,
+                               'CAS-CK-RECONSTRUCTED': [_RECONSTRUCTED_2003]}
 
 
-def test_cruise_kernels_resolve_under_the_spice_path(
-        tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # spicedb resolves each filespec against the SPICE root that SPICE_PATH gives
-    monkeypatch.setenv('SPICE_PATH', str(tmp_path))
-    monkeypatch.setattr(spicedb, 'SPICE_PATH', None)
-    monkeypatch.setattr(spicedb, 'SPICE_FILECACHE_PREFIX', None)
-    expected = []
-    for kernel in _cruise_kernels():
-        path = tmp_path / 'Cassini' / 'CK-cruise' / kernel.filespec.rpartition('/')[2]
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b'')
-        expected.append(path)
-    prefix = spicedb.get_spice_filecache_prefix()
-    assert [prefix.retrieve(kernel.filespec) for kernel in _cruise_kernels()] == expected
+def _cruise_selections(fake_spicedb: FakeSpiceDB) -> list[dict[str, Any]]:
+    return [kwargs for (_, kwargs) in fake_spicedb.named('select_ck')
+            if kwargs['name'] == 'CAS-CK-CRUISE']
 
 
-def test_cruise_kernels_reach_a_month_they_cover() -> None:
+def test_cruise_kernels_reach_a_month_they_cover(fake_spicedb: FakeSpiceDB) -> None:
+    _with_cruise_kernels(fake_spicedb)
     _Cassini.initialize()
-    assert _filespecs(_Cassini.CK_LIST[_CRUISE_MID_1999]) == [
-        'Cassini/CK-cruise/99001_99093rc.bc']
+    assert _Cassini.CK_LIST[_CRUISE_MID_1999] == [_CRUISE_1999]
 
 
-def test_cruise_kernels_are_loaded_whatever_the_date() -> None:
-    # No release date is known for them, so no date leaves one out
-    _Cassini.initialize(asof='1997-01-01')
-    assert _filespecs(_Cassini.CK_LIST[_CRUISE_MID_1999]) == [
-        'Cassini/CK-cruise/99001_99093rc.bc']
+def test_cruise_kernels_are_chosen_by_date(fake_spicedb: FakeSpiceDB) -> None:
+    _Cassini.initialize(asof='2018-04-10')
+    assert _cruise_selections(fake_spicedb) == [
+        {'name': 'CAS-CK-CRUISE', 'time': ('1997-10-01', '2017-10-01'),
+         'asof': '2018-04-10'}]
 
 
-def test_cruise_kernels_miss_a_month_they_do_not_cover() -> None:
+def test_every_cruise_kernel_is_loaded_when_the_date_selects_none(
+        fake_spicedb: FakeSpiceDB) -> None:
+    _with_cruise_kernels(fake_spicedb)
+    fake_spicedb.released_later = {'CAS-CK-CRUISE'}
+    _Cassini.initialize(asof='2010-01-01')
+    assert _cruise_selections(fake_spicedb)[-1] == {
+        'name': 'CAS-CK-CRUISE', 'time': ('1997-10-01', '2017-10-01')}
+    assert _Cassini.CK_LIST[_CRUISE_MID_1999] == [_CRUISE_1999]
+
+
+def test_a_missing_cruise_kernel_set_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A database without the set gives no kernel with or without a date
+    def select_ck(*args: Any, **kwargs: Any) -> list[FakeKernel]:
+        if kwargs['name'] == 'CAS-CK-CRUISE':
+            raise ValueError('no results found matching query')
+        return []
+    monkeypatch.setattr(spicedb, 'select_ck', select_ck)
+    with pytest.raises(ValueError, match='no results found'):
+        _Cassini.initialize()
+
+
+def test_cruise_kernels_miss_a_month_they_do_not_cover(fake_spicedb: FakeSpiceDB) -> None:
+    _with_cruise_kernels(fake_spicedb)
     _Cassini.initialize()
     assert _Cassini.CK_LIST[_month_of('2010-06-15T00:00:00')] == []
 
 
 @pytest.mark.parametrize('ck', ['predicted', 'none'])
-def test_cruise_kernels_only_with_reconstructed_pointing(ck: str) -> None:
+def test_cruise_kernels_only_with_reconstructed_pointing(fake_spicedb: FakeSpiceDB,
+                                                         ck: str) -> None:
+    _with_cruise_kernels(fake_spicedb)
     _Cassini.initialize(ck=ck)
-    assert _Cassini.CK_LIST[_CRUISE_MID_1999] == []
+    assert _cruise_selections(fake_spicedb) == []
 
 
 def test_cruise_kernels_come_before_reconstructed_kernels(
         fake_spicedb: FakeSpiceDB) -> None:
-    fake_spicedb.ck_kernels = {'CAS-CK-RECONSTRUCTED': [_RECONSTRUCTED_2003]}
+    _with_cruise_kernels(fake_spicedb)
     _Cassini.initialize()
     month = _month_of('2003-11-15T00:00:00')
-    assert _filespecs(_Cassini.CK_LIST[month])[-1] == _RECONSTRUCTED_2003.filespec
+    assert _filespecs(_Cassini.CK_LIST[month]) == [_CRUISE_KERNELS[2].filespec,
+                                                   _RECONSTRUCTED_2003.filespec]
 
 
 def test_reconstructed_kernel_is_furnished_after_a_new_cruise_kernel(
         fake_spicedb: FakeSpiceDB) -> None:
     # The reconstructed kernel, furnished for September 2003, is furnished again after the
-    # cruise kernels that November adds, so that it keeps its precedence
-    fake_spicedb.ck_kernels = {'CAS-CK-RECONSTRUCTED': [_RECONSTRUCTED_2003]}
+    # cruise kernel that November adds, so that it keeps its precedence
+    _with_cruise_kernels(fake_spicedb)
     _Cassini.initialize()
     _Cassini.load_ck(julian.tdb_from_iso('2003-09-15T00:00:00'))
     _Cassini.load_ck(julian.tdb_from_iso('2003-11-15T00:00:00'))
@@ -695,12 +733,12 @@ def test_reconstructed_kernel_wins_after_a_month_with_no_new_kernel(
         fake_spicedb: FakeSpiceDB) -> None:
     # November 2003 loads first; July then adds a cruise kernel that also covers
     # September, and September, which brings no new kernel, loads last
-    fake_spicedb.ck_kernels = {'CAS-CK-RECONSTRUCTED': [_RECONSTRUCTED_2003]}
+    _with_cruise_kernels(fake_spicedb)
     _Cassini.initialize()
     for iso in ('2003-11-15T00:00:00', '2003-07-20T00:00:00', '2003-09-15T00:00:00'):
         _Cassini.load_ck(julian.tdb_from_iso(iso))
     tdb = julian.tdb_from_iso('2003-09-15T00:00:00')
-    covering = {kernel.filespec for kernel in _cruise_kernels() + [_RECONSTRUCTED_2003]
+    covering = {kernel.filespec for kernel in [*_CRUISE_KERNELS, _RECONSTRUCTED_2003]
                 if julian.tdb_from_iso(kernel.start_time) <= tdb
                 <= julian.tdb_from_iso(kernel.stop_time)}
     assert [filespec for filespec in _load_order(fake_spicedb)
