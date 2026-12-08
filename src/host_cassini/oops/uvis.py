@@ -294,7 +294,8 @@ class CassiniUVIS(oops.Host):
                                                   pds3_options={**pds3_options,
                                                                 'sources': True})
             label_path = FCPath(fileinfo.filepath)
-            label = _label_dict(fileinfo, pds3_options)
+            label = _label_dict(fileinfo, pds3_options,
+                                CassiniUVIS._correct_label_text)
             key = next((key for key in _PRODUCT_OBJECTS if key in label), 'SPECTRUM')
             image_path = label_path.with_name(label['^' + key])
             subfields = _metadata_subfields(_without_nulls(label))

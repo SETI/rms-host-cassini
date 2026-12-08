@@ -3,6 +3,7 @@
 ##########################################################################################
 """Tests for the mission-level support in host_cassini.oops._cassini."""
 
+import pathlib
 import re
 from typing import Any
 
@@ -13,12 +14,14 @@ import pytest
 import spicedb
 from conftest import (FakeKernel, FakeSpice, FakeSpiceDB, kernel_for_months,
                       tdb_in_month)
+from filecache import FCPath
 from oops import OopsValueError
 from oops.body import Body
 from oops.host import HostFormatError, VicarHostError, WrongHostError
-from pdsparser import Pds3Label
+from pdsparser import Pds3Label, PdsSyntaxError
 from vicar import VicarError
 
+from host_cassini.oops import CassiniISS
 from host_cassini.oops._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
                                         _fix_cassini_ring_target, _is_null, _label_dict,
                                         _metadata_subfields, _pds3_options_with_defaults,
@@ -871,7 +874,8 @@ def _time_label_dict(*, parsed_with_sources: bool = True,
     """The `_label_dict` of `_TIME_LABEL`, parsed with or without sources."""
 
     label = Pds3Label(_TIME_LABEL, method='strict', sources=parsed_with_sources)
-    label_dict: dict[str, Any] = _label_dict(label, _pds3_options_with_defaults(options))
+    label_dict: dict[str, Any] = _label_dict(label, _pds3_options_with_defaults(options),
+                                             lambda text, filepath: text)
     return label_dict
 
 
@@ -900,6 +904,42 @@ def test_label_dict_gives_each_time_as_written(keys: tuple[str, ...],
 
 def test_label_dict_of_a_label_parsed_without_sources() -> None:
     assert _time_label_dict(parsed_with_sources=False) == _time_label_dict()
+
+
+# A label with an unquoted N/A, which the loose method parses and the strict method
+# refuses until the host's correction quotes it
+_UNQUOTED_NA_LABEL = """PDS_VERSION_ID = PDS3
+START_TIME = 2005-016T13:01:59.8645Z
+MISSING_LINES = N/A
+END
+"""
+
+
+def test_label_dict_corrects_the_text_it_parses_again() -> None:
+    label = Pds3Label(_UNQUOTED_NA_LABEL, method='loose')
+    label_dict = _label_dict(label, _pds3_options_with_defaults({}),
+                             CassiniISS._correct_label_text)
+    assert label_dict['MISSING_LINES'] == 'N/A'
+
+
+def test_label_dict_without_the_correction_refuses_the_label() -> None:
+    label = Pds3Label(_UNQUOTED_NA_LABEL, method='loose')
+    with pytest.raises(PdsSyntaxError, match='MISSING'):
+        _label_dict(label, _pds3_options_with_defaults({}), lambda text, filepath: text)
+
+
+def test_label_dict_gives_the_correction_the_path(tmp_path: pathlib.Path) -> None:
+    path = tmp_path / 'label.lbl'
+    path.write_text(_UNQUOTED_NA_LABEL)
+    paths: list[Any] = []
+
+    def correct(text: str, filepath: Any) -> str:
+        paths.append(filepath)
+        corrected: str = CassiniISS._correct_label_text(text, filepath)
+        return corrected
+
+    _label_dict(Pds3Label(path, method='loose'), _pds3_options_with_defaults({}), correct)
+    assert paths == [FCPath(path)]
 
 
 def test_label_dict_leaves_out_the_sources() -> None:

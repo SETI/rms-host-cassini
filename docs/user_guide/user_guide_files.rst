@@ -101,8 +101,9 @@ and can choose another method.
 Each time is given as the text that the label writes. Two cases are not supported. A
 set or sequence of times written with spaces instead of commas, which only the loose
 method accepts, makes the read fail. And a :class:`~pdsparser.Pds3Label` given without its
-source text is parsed again with ``pds3_options``, so one parsed with other options, such
-as ``first_suffix=False`` for a label that repeats a time keyword, can fail too.
+source text has its text corrected as the host corrects a label that it reads, and is
+parsed again with ``pds3_options``, so one parsed with other options, such as
+``first_suffix=False`` for a label that repeats a time keyword, can fail too.
 
 File subfields
 ==============

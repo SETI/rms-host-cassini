@@ -424,7 +424,7 @@ class CassiniVIMS(oops.Host):
             # A detached label names its cube; a cube holds its own label. The cube's
             # label holds most items inside its QUBE object, which the standard form
             # copies to the top.
-            content = _label_dict(fileinfo, pds3_options)
+            content = _label_dict(fileinfo, pds3_options, CassiniVIMS._correct_label_text)
             label = CassiniVIMS._standard_label(dict(content))
             subfields = _metadata_subfields(_without_nulls(label))
             filepath = FCPath(fileinfo.filepath)

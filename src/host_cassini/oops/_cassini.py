@@ -13,6 +13,7 @@ import numpy as np
 import julian
 import spicedb
 import cspyce
+from filecache import FCPath
 from pdsparser import Pds3Label
 from vicar     import VicarError
 
@@ -808,15 +809,18 @@ def _without_nulls(dict_, fill_keys=frozenset()):
 _SOURCE_TOKEN = re.compile(r'"[^"]*"|\'[^\']*\'|[(){},]|(?:[^"\'(){},<]|<[^>]*>)+')
 
 
-def _label_dict(label, options):
+def _label_dict(label, options, correct):
     """The content of a parsed PDS3 label, every date and time as the label writes it.
 
     Parameters:
         label (Pds3Label): The parsed label. If it was parsed without the source text of
-            its values, its content is parsed again, with sources True and the method
-            and first_suffix of `options`, for that text.
+            its values, its content is corrected by `correct` and parsed again, with
+            sources True and the method and first_suffix of `options`, for that text.
         options (dict[str, Any]): The PDS3 options of the call, as
             :func:`_pds3_options_with_defaults` gives them.
+        correct (collections.abc.Callable): The host's ``_correct_label_text``, with the
+            signature ``(str, FCPath) -> str``, which corrects the text of a label that
+            is parsed again; the path is None for a label parsed from text.
 
     Returns:
         dict[str, Any]: The label as a dictionary, as the parser gives it, except that
@@ -830,7 +834,9 @@ def _label_dict(label, options):
 
     sourced = label.dict
     if not any(key.endswith('_source') for key in sourced):
-        sourced = Pds3Label(label.content, method=options['method'], sources=True,
+        filepath = None if label.filepath is None else FCPath(label.filepath)
+        text = correct(label.content, filepath)
+        sourced = Pds3Label(text, method=options['method'], sources=True,
                             first_suffix=options.get('first_suffix', True)).dict
     return _with_source_times(label.as_dict(), sourced, keep=options['sources'])
 

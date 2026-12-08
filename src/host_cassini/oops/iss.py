@@ -529,7 +529,9 @@ class CassiniISS(oops.Host):
         with _file_errors(given):
             (label, header, data, image_path) = CassiniISS._read_files(
                 fileinfo, astrometry=astrometry, pds3_options=pds3_options)
-            label_dict = None if label is None else _label_dict(label, pds3_options)
+            label_dict = (None if label is None
+                          else _label_dict(label, pds3_options,
+                                           CassiniISS._correct_label_text))
             header_dict = None if header is None else header.as_dict(unique=False)
             dict_ = CassiniISS._merged_dict(label_dict, header_dict)
             CassiniISS._early_cruise_counts(dict_)
