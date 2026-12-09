@@ -69,9 +69,7 @@ cube must have its VIS channel off. For any other cube, the first time of the
 backplanes replaces ``START_TIME`` as the start of the cadence above.
 
 The host reads the backplanes only in a normal read of the cube, when it reads the
-array; an astrometry read starts the timing at ``START_TIME``. A row of an index gives
-no backplanes, but when its supplement gives a ``BACKPLANE_SCLK_START_COUNT`` that is not
-blank, the time of that clock count replaces ``START_TIME`` as the start.
+array; an astrometry read, and a row of an index, start the timing at ``START_TIME``.
 
 The time of a point in the field of view
 ========================================

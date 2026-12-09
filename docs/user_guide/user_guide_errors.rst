@@ -160,9 +160,6 @@ the rows before it, and ends there:
     ``select`` is not valid, as for ``from_file``, when the iteration reaches the first
     row that is given.
 
-The error of the SPICE toolkit
-    The clock kernel cannot convert the ``BACKPLANE_SCLK_START_COUNT`` of a VIMS row.
-
 The rows are given as the tables give them, so a value that the observation cannot use
 raises the error of the code that reads it. Missing pointing never stops the iteration:
 the observation of a row without pointing raises the SPICE error only when its frame is

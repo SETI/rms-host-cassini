@@ -160,21 +160,16 @@ VIMS
 
 The row gives the pair of a cube, with these values:
 
-- The dimensions of the cube are the supplement's ``CORE_SAMPLES``, ``CORE_BANDS``, and
-  ``CORE_LINES`` when it has them. Otherwise the samples and lines are the swath,
-  ``SWATH_WIDTH`` by ``SWATH_LENGTH``, and the bands are 352, because a row does not
-  give the band count. In the ``POINT`` mode, a row without these columns is taken to
-  hold 1 sample and 64 lines, and in the ``OCCULTATION`` mode 64 samples and 64 lines,
-  the size of nearly every such cube.
-- The exposure of each channel is the supplement's ``IR_EXPOSURE_DURATION`` and
-  ``VIS_EXPOSURE_DURATION`` when it has them, and otherwise the index's
-  ``IR_EXPOSURE`` and ``VIS_EXPOSURE``. A channel whose exposure is zero or negative is
-  off, because only the cube's label holds its real exposure.
+- The samples and lines of the cube are the swath, ``SWATH_WIDTH`` by
+  ``SWATH_LENGTH``, and the bands are 352, because a row does not give the band count.
+  In the ``POINT`` mode a cube is taken to hold 1 sample and 64 lines, and in the
+  ``OCCULTATION`` mode 64 samples and 64 lines, the size of nearly every such cube.
+- The exposure of each channel is the index's ``IR_EXPOSURE`` and ``VIS_EXPOSURE``. A
+  channel whose exposure is zero or negative is off, because only the cube's label holds
+  its real exposure.
 - The power state and sampling mode of each channel come from ``IR_POWER_STATE_FLAG``,
   ``VIS_POWER_STATE_FLAG``, ``IR_SAMPLING_MODE_ID``, and ``VIS_SAMPLING_MODE_ID``.
-- When the supplement gives a ``BACKPLANE_SCLK_START_COUNT`` that is not blank, the time
-  of that clock count is the start of the cube in place of ``START_TIME`` (see
-  :doc:`user_guide_appendix_vims_timing`).
+- The cube starts at ``START_TIME`` (see :doc:`user_guide_appendix_vims_timing`).
 
 Subfields
 ---------

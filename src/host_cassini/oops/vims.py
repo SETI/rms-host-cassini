@@ -464,19 +464,14 @@ class CassiniVIMS(oops.Host):
         FILE_SPECIFICATION_NAME, which name its label, compared without regard to case or
         extension. Every other column that the two tables share must agree.
 
-        The observations are for astrometry only and have no `data`. The supplement
-        supplies the cube's actual shape (CORE_SAMPLES, CORE_BANDS, CORE_LINES), the
-        label's exposures (IR_EXPOSURE_DURATION, VIS_EXPOSURE_DURATION) and, for a cube
-        with time backplanes, the spacecraft clock count of the first sample
-        (BACKPLANE_SCLK_START_COUNT), which then replaces START_TIME as each
-        observation's start. Without those columns, the shape and the exposures are the
-        index's best guess: a row records the swath but not the cube's band count, so
-        each label's CORE_ITEMS lists a nominal 352 bands. A row does not record the
-        pixel count of a POINT or OCCULTATION cube either; nearly every such cube fills
-        the full 64-line buffer, so its observations assume 1 x 64 (POINT) or 64 x 64
-        (OCCULTATION) pixels with nominal timing. A channel whose recorded exposure is a
-        placeholder (zero or negative) is treated as off, because only the cube's label
-        holds its real exposure.
+        The observations are for astrometry only and have no `data`. The shape and the
+        exposures are the index's best guess: a row records the swath but not the cube's
+        band count, so each label's CORE_ITEMS lists a nominal 352 bands. A row does not
+        record the pixel count of a POINT or OCCULTATION cube either; nearly every such
+        cube fills the full 64-line buffer, so its observations assume 1 x 64 (POINT) or
+        64 x 64 (OCCULTATION) pixels with nominal timing. A channel whose recorded
+        exposure is a placeholder (zero or negative) is treated as off, because only the
+        cube's label holds its real exposure.
 
         Parameters:
             filepath (str | pathlib.Path | FCPath): The full path to the PDS label of a
@@ -665,27 +660,19 @@ class CassiniVIMS(oops.Host):
 
         Returns:
             dict[str, Any]: A copy of `row_dict`, plus a "SPECTRAL_QUBE" (also "QUBE")
-            whose CORE_ITEMS are the row's CORE_SAMPLES, CORE_BANDS and CORE_LINES when
-            the supplemental index records them, and otherwise (SWATH_WIDTH, 352,
-            SWATH_LENGTH), or the nominal full buffer in POINT and OCCULTATION modes.
-            The (IR, VIS) pairs POWER_STATE_FLAG, EXPOSURE_DURATION and SAMPLING_MODE_ID
-            are built from the index's separate IR_ and VIS_ columns, with the
-            EXPOSURE_DURATION columns of the supplemental index preferred when present;
-            a channel whose recorded exposure is zero or negative is marked off. The
-            time of a nonblank BACKPLANE_SCLK_START_COUNT, in seconds TDB at its full
-            precision, replaces START_TIME.
+            whose CORE_ITEMS are (SWATH_WIDTH, 352, SWATH_LENGTH), or the nominal full
+            buffer in POINT and OCCULTATION modes. The (IR, VIS) pairs POWER_STATE_FLAG,
+            EXPOSURE_DURATION and SAMPLING_MODE_ID are built from the index's separate
+            IR_ and VIS_ columns; a channel whose recorded exposure is zero or negative is
+            marked off.
         """
 
         label = dict(row_dict)
 
-        # A supplemental index that records the cube's shape is definitive. Otherwise,
-        # except in POINT and OCCULTATION modes, the cube's samples and lines are the
+        # Except in POINT and OCCULTATION modes, the cube's samples and lines are the
         # swath's width and length
         mode = row_dict['INSTRUMENT_MODE_ID']
-        if 'CORE_SAMPLES' in row_dict:
-            core_items = (row_dict['CORE_SAMPLES'], row_dict['CORE_BANDS'],
-                          row_dict['CORE_LINES'])
-        elif mode in _CORE_ITEMS_FROM_MODE:
+        if mode in _CORE_ITEMS_FROM_MODE:
             core_items = _CORE_ITEMS_FROM_MODE[mode]
         else:
             core_items = (row_dict['SWATH_WIDTH'], _INDEX_BANDS, row_dict['SWATH_LENGTH'])
@@ -695,23 +682,9 @@ class CassiniVIMS(oops.Host):
         label['POWER_STATE_FLAG'] = (row_dict['IR_POWER_STATE_FLAG'],
                                      row_dict['VIS_POWER_STATE_FLAG'])
 
-        # The IR_EXPOSURE and VIS_EXPOSURE columns sometimes hold a -999 placeholder for
-        # a cube whose label records the exposure; the EXPOSURE_DURATION columns of a
-        # supplemental index that has them repeat the label
-        if 'IR_EXPOSURE_DURATION' in row_dict:
-            label['EXPOSURE_DURATION'] = (row_dict['IR_EXPOSURE_DURATION'],
-                                          row_dict['VIS_EXPOSURE_DURATION'])
-        else:
-            label['EXPOSURE_DURATION'] = (row_dict['IR_EXPOSURE'],
-                                          row_dict['VIS_EXPOSURE'])
+        label['EXPOSURE_DURATION'] = (row_dict['IR_EXPOSURE'], row_dict['VIS_EXPOSURE'])
         label['SAMPLING_MODE_ID'] = (row_dict['IR_SAMPLING_MODE_ID'],
                                      row_dict['VIS_SAMPLING_MODE_ID'])
-
-        # A cube with time backplanes records its first spacecraft clock count in a
-        # supplemental index that has this column; it is more accurate than START_TIME
-        sclk = row_dict.get('BACKPLANE_SCLK_START_COUNT', '').strip()
-        if sclk:
-            label['START_TIME'] = _tdb_from_sclk(sclk)
 
         # The index sometimes records a -999 placeholder for the exposure of a channel
         # that is on; only the cube's label holds the real value. Without an exposure the
@@ -729,8 +702,7 @@ class CassiniVIMS(oops.Host):
 
         Parameters:
             label (dict): The label, as returned by :meth:`_standard_label` or
-                :meth:`_label_from_index_row`. Its START_TIME is text, or seconds TDB
-                where the backplane clock of an index row gives it.
+                :meth:`_label_from_index_row`.
             image_path (str | FCPath): The cube, an FCPath for a file and the relative
                 path that the index gives for a row.
             label_path (FCPath | None): The detached PDS3 label that was read; None if
@@ -751,11 +723,8 @@ class CassiniVIMS(oops.Host):
         filepath = image_path   # named in errors
         qube_dict = label['SPECTRAL_QUBE']
 
-        # Load any needed SPICE kernels. The start that the backplane clock gives an index
-        # row is in seconds TDB already
-        tstart = label['START_TIME']
-        if isinstance(tstart, str):
-            tstart = julian.tdb_from_iso(tstart)
+        # Load any needed SPICE kernels
+        tstart = julian.tdb_from_iso(label['START_TIME'])
         tstop = julian.tdb_from_iso(label['STOP_TIME'])
         _Cassini.load_spks(tstart, tstop)
         using_cks =  overrides['frame'] is None
