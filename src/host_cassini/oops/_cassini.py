@@ -125,15 +125,14 @@ class _Cassini:
                 'predicted' (case-insensitive); 'none' to load no SP kernels
                 automatically, leaving their handling to the caller.
             gapfill (bool, optional): True to include gapfill CKs. False otherwise.
-            planets (int | list[int] | tuple[int, ...], optional): The planets to
+            planets (int | list[int], optional): The planets to
                 define, as for :meth:`~oops.Body.define_solar_system`. None or 0 means
                 all. Saturn (6) is always defined, because the spacecraft path is defined
                 from Saturn's, so a number or a list without 6, an empty list included,
                 gets 6 added; the list given is not changed.
-            asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore. When none of the cruise C kernels, or none of the gapfill
-                CKs, was released by the date, every kernel of that set is loaded, as
-                without a date.
+            asof (str, optional): Only use SPICE kernels released on or before this date;
+                None to ignore. A kind of kernel of which none was released by the date
+                is selected as without a date.
             mst_pck (bool, optional): True to include MST PCKs, which update the rotation
                 models for some of the small moons.
             irregulars (bool, optional): True to include the irregular satellites; False
@@ -366,9 +365,9 @@ class _Cassini:
             instruments (list[str], optional): The names of the instruments whose kernels
                 to load. On the first call, 'ISS', 'VIMS', 'CIRS' and 'UVIS' are always
                 included.
-            asof (str, optional): If this specifies a date or date-time in ISO format,
-                then only kernels that existed before the specified date are used.
-                Otherwise, the most recent versions are always loaded.
+            asof (str, optional): Only use SPICE kernels released on or before this date;
+                None to ignore. A kind of kernel of which none was released by the date
+                is selected as without a date.
         """
 
         # Copy so that the caller's list is never modified
