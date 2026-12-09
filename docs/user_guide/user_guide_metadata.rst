@@ -260,8 +260,9 @@ A count of the Cassini spacecraft clock is written as whole seconds, a point, an
 of 1/256 s, such as ``1454725799.122``, so that ``.128`` is half a second. An ISS
 Snapshot gives its counts at the start and the end of the exposure as the
 ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` subfields, as the
-PDS3 label or the VICAR header writes them; so does a UVIS or VIMS observation, as its
-label or index row writes them, such as ``1/1483232491.160`` with the partition of the
-clock first. The host computes the counts of the early
+PDS3 label or the VICAR header writes them. A UVIS or VIMS observation gives the counts
+of its product, as its label or index row writes them, such as ``1/1483232491.160``
+with the partition of the clock first; the VIS and IR observations of a VIMS cube both
+give the counts of the cube. The host computes the counts of the early
 cruise images, whose labels give a wrong start count (see
 :doc:`user_guide_appendix_cruise`).

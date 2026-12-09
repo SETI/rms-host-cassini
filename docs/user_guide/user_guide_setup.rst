@@ -48,9 +48,10 @@ the mission from 1997 October 1 through 2017 October 1:
   ``CAS-CK-JUP``, the cruise kernels of ``CAS-CK-CRUISE``, which cover 1997 October 15
   through 2004 January 1, and the gapfill kernels of ``CAS-CK-GAPFILL``.
 
-The database must list each of these four C kernel sets, or the hosts cannot be
-initialized with reconstructed pointing. Where two C kernels cover the same time, the reconstructed kernels of the
-Jupiter flyby take precedence over the other reconstructed kernels, these take
+The database must list each of these C kernel sets, or the hosts cannot be initialized
+with reconstructed pointing; it needs ``CAS-CK-GAPFILL`` only when the gapfill kernels
+are included, as they are by default. Where two C kernels cover the same time, the
+reconstructed kernels of the Jupiter flyby take precedence over the other reconstructed kernels, these take
 precedence over the cruise kernels, and every one of them takes precedence over the
 gapfill kernels. Within a set, the kernel released later takes precedence.
 
