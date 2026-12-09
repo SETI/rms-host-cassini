@@ -15,7 +15,7 @@ The detectors and support methods that a Host subclass overrides or calls, such 
 """
 
 import pathlib
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from typing import Any, overload
 
 from filecache import FCPath
@@ -116,7 +116,7 @@ class CassiniISS(Host):
         ) -> Iterator[Snapshot | tuple[Snapshot, ...]]: ...
     @staticmethod
     def initialize(*, ck: str = 'reconstructed',
-        planets: int | list[int] | tuple[int, ...] | None = None,
+        planets: int | Sequence[int] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 
@@ -154,7 +154,7 @@ class CassiniUVIS(Host):
         parallel: Observation | None = None) -> Iterator[Observation | ObsArray]: ...
     @staticmethod
     def initialize(*, ck: str = 'reconstructed',
-        planets: int | list[int] | tuple[int, ...] | None = None,
+        planets: int | Sequence[int] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 
@@ -199,7 +199,7 @@ class CassiniVIMS(Host):
         extend: float = 1.5) -> tuple[Meshgrid, Scalar]: ...
     @staticmethod
     def initialize(*, ck: str = 'reconstructed',
-        planets: int | list[int] | tuple[int, ...] | None = None,
+        planets: int | Sequence[int] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 

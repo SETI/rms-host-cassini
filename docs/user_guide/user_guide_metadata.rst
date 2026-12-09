@@ -184,7 +184,10 @@ is absent.
      - ``SPACECRAFT_CLOCK_START_COUNT`` and ``SPACECRAFT_CLOCK_STOP_COUNT``, described
        below.
    * - ``spice_kernels``
-     - The names of the SPICE kernels that apply to the observation.
+     - The basenames of the furnished SPICE kernels that apply to the observation: those
+       of the spacecraft and the instrument, and of the planet and its moons (see
+       :doc:`user_guide_geometry`). C kernels are left out when a ``frame`` override gives
+       the pointing.
    * - ``spice_frame_name``, ``spice_frame_id``, ``spice_to_frame``
      - The SPICE frame of the instrument, listed below, and the rotation from that
        frame to the observation's frame: 180° about the boresight for ISS, and the

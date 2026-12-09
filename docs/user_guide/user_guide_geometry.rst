@@ -170,8 +170,9 @@ Planets and kernels
 ===================
 
 An observation before noon TDB on 2002 December 31 is taken to be in the Jupiter system,
-and any later one in the Saturn system. The ``spice_kernels`` subfield lists the kernels
-of the spacecraft and the instrument that apply to the observation, with those of that
-planet and its moons. When the ISS option ``return_all_planets`` is True, it lists those
-of the eight planets from Mercury to Neptune in place of that planet. It lists no C
-kernel when a ``frame`` override gives the pointing.
+and any later one in the Saturn system. The ``spice_kernels`` subfield lists the basenames
+of the furnished kernels of the spacecraft and the instrument that apply to the
+observation, with those of that planet and its moons. When the ISS option
+``return_all_planets`` is True, it lists those of the eight planets from Mercury to
+Neptune in place of that planet. It lists no C kernel when a ``frame`` override gives
+the pointing.

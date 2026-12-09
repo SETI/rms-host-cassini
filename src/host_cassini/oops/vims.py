@@ -297,7 +297,11 @@ class CassiniVIMS(oops.Host):
             fileinfo (str | pathlib.Path | FCPath | Pds3Label): The path to a VIMS cube
                 in ISIS format, the path to its detached PDS3 label, or the parsed label.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
-                values to be passed to the :class:`~pdsparser.Pds3Label` parser.
+                values to be passed to the :class:`~pdsparser.Pds3Label` parser. The
+                method is "strict" unless they give another. The label is always read
+                with ``sources=True``, for the text of each time, but its "_source"
+                entries appear in `label_dict` and `dict` only if these options give
+                ``sources=True``, as those of :meth:`oops.host.Host.from_file` do.
             select (int | slice | str | tuple[int | slice | str, ...], optional): An
                 index, slice, or tuple of indices and slices to apply to the returned
                 (vis, ir) pair. A channel can also be chosen by name, "VIS" or "IR"
@@ -321,8 +325,9 @@ class CassiniVIMS(oops.Host):
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument. Note that this should only be used if either the IR or VIS
                 channel has been explicitly chosen using `select`.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): Override
-                for the calibration or list of calibrations.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): The
+                calibrations to attach in place of the host's. None keeps the host's
+                calibrations and an empty list gives none.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
                 or more attributes of each Observation. The first item is the initial time
                 shift in seconds. The second item is a string indicating which attributes
@@ -340,10 +345,10 @@ class CassiniVIMS(oops.Host):
                 of "start", "midtime", and "end", indicating the time within the
                 Observation at which the target body's calculated position within the FOV
                 is accurate.
-                Note that no more than one of `parallel` and `tracker` can be specified.
             parallel (Observation, optional): A parallel Observation (same origin and
                 time, different frame and FOV) relative to which each Observation has a
-                fixed offset.
+                fixed offset. Note that no more than one of `parallel` and `tracker` can
+                be specified.
 
         Returns:
             tuple[Observation | None, Observation | None] | Observation | None: Without
@@ -352,8 +357,10 @@ class CassiniVIMS(oops.Host):
             observations chosen by a slice or a tuple.
 
             Each observation has subfields `dict`, `host`, `instrument`, `detector`,
-            `sampling`, `spice_kernels`, `spice_to_frame` (the identity, because the
-            observation's frame is the SPICE frame itself), `spice_frame_name`,
+            `sampling`, `spice_kernels` (the basenames of the furnished SPICE kernels that
+            apply to the observation, with no C kernel when `frame` is given),
+            `spice_to_frame` (the identity, because the observation's frame is the SPICE
+            frame itself), `spice_frame_name`,
             `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
             `spice_frame_is_frozen` (False); `label_target`, `observation_id`,
             `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` when the
@@ -378,17 +385,21 @@ class CassiniVIMS(oops.Host):
             come from the label's text at its full precision.
 
         Raises:
+            TypeError: If a keyword argument is not one of those listed.
             FileNotFoundError: If the file, or the cube that a label read without
                 `astrometry` names, does not exist.
-            HostFormatError: If the label or the cube cannot be read or interpreted: if
-                the label lacks an item that the observation needs, gives an invalid one
-                or describes an unsupported option, or if the cube ends before the array
-                that its label describes. Subclass PdsHostError is raised if the label
-                cannot be parsed. Each message names the file.
+            OSError: If the file, or the file that a label read without `astrometry`
+                names, cannot be read.
+            oops.host.HostFormatError: If the label or the cube cannot be read or
+                interpreted: if the label lacks an item that the observation needs, gives
+                an invalid one or describes an unsupported option, or if the cube ends
+                before the array that its label describes. Subclass
+                oops.host.PdsHostError is raised if the label cannot be parsed. Each
+                message names the file.
             OopsValueError: Before any file is read, if `pds3_options` names an option
                 that the PDS3 label parser does not accept or an invalid method; if the
                 parser cannot convert a value in the label, such as the date 2005-02-30.
-            WrongHostError: If the file is not a Cassini VIMS file.
+            oops.host.WrongHostError: If the file is not a Cassini VIMS file.
         """
 
         # The options are checked first, so that an invalid call leaves the host
@@ -511,8 +522,9 @@ class CassiniVIMS(oops.Host):
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument. Note that this should only be used if either the IR or VIS
                 channel has been explicitly chosen using `select`.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): Override
-                for the calibration or list of calibrations.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): The
+                calibrations to attach in place of the host's. None keeps the host's
+                calibrations and an empty list gives none.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
                 or more attributes of the Observation. The first item is the initial time
                 shift in seconds. The second item is a string indicating which attributes
@@ -532,7 +544,8 @@ class CassiniVIMS(oops.Host):
                 is accurate.
             parallel (Observation, optional): A parallel Observation (same origin and
                 time, different frame and FOV) relative to which this Observation has a
-                fixed offset.
+                fixed offset. Note that no more than one of `parallel` and `tracker` can
+                be specified.
 
         Returns:
             collections.abc.Iterator[tuple[Observation | None, Observation | None] |
@@ -546,18 +559,21 @@ class CassiniVIMS(oops.Host):
             entry of each column.
 
         Raises:
+            TypeError: When called, if a keyword argument is not one of those listed.
             FileNotFoundError: If the label of `filepath` or of the supplement does not
                 exist; when the iteration starts, if a table file does not exist.
-            HostIndexError: When called, if `supplement` is None while `row_dicts` is
-                not given, or if the label of the index or the supplement does not
-                describe a table that can be read; during the iteration, as the reading
-                of the rows finds that the supplement does not match the index.
+            OSError: When called, if a label cannot be read; when the iteration starts,
+                if a table file cannot be read.
+            oops.host.HostIndexError: When called, if `supplement` is None while
+                `row_dicts` is not given, or if the label of the index or the supplement
+                does not describe a table that can be read; during the iteration, as the
+                reading of the rows finds that the supplement does not match the index.
             OopsValueError: When called, if `pds3_options` names an option that the PDS3
                 label parser does not accept or an invalid method, or if the parser
                 cannot convert a value in the label of the index or the supplement.
-            PdsHostError: If the PDS3 label of the index or the supplement cannot be
-                parsed.
-            WrongHostError: If `filepath` is not a Cassini VIMS index file.
+            oops.host.PdsHostError: If the PDS3 label of the index or the supplement
+                cannot be parsed.
+            oops.host.WrongHostError: If `filepath` is not a Cassini VIMS index file.
         """
 
         # The keyword `filter` shadows the built-in on purpose: it is the public
@@ -814,7 +830,7 @@ class CassiniVIMS(oops.Host):
                                                _IR_OVER_VIS * uv_los[1]))
 
         # Nyquist sampling
-        # TBD: VIMS IR sampling mode UNDER is untested!!
+        # The VIMS IR sampling mode UNDER is untested.
         # In UNDER sampling the IR detector is twice the size of the sample spacing, so
         # the pixels overlap. An FOV cannot represent overlapping pixels, so the boundary
         # is slightly off, as noted at the top of this file. GapFOV models the opposite
@@ -1432,16 +1448,15 @@ class CassiniVIMS(oops.Host):
                 reconstructed C kernels of the Jupiter flyby and the cruise C kernels,
                 which the reconstructed kernels take precedence over where both cover a
                 time.
-            planets (int | list[int] | tuple[int, ...], optional): The planets to
+            planets (int | list[int], optional): The planets to
                 define, as for :meth:`~oops.Body.define_solar_system`. None or 0 means
                 all. Saturn (6) is always defined, because the spacecraft path is defined
                 from Saturn's, so a number or a list without 6, an empty list included,
                 gets 6 added; the list given is not changed.
-            asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore. The date also chooses the instrument kernel that the
-                host reads and furnishes. When none of the cruise C kernels, or none of
-                the gapfill C kernels, was released by the date, every kernel of that
-                set is loaded, as without a date.
+            asof (str, optional): Only use SPICE kernels released on or before
+                this date; None to ignore. A kind of kernel of which none was
+                released by the date is selected as without a date. The date also
+                chooses the instrument kernel that the host reads and furnishes.
             spk (str, optional): The set of SP kernels to load, 'reconstructed' or
                 'predicted' (case-insensitive); 'none' to load no SP kernels
                 automatically, leaving their handling to the caller.

@@ -409,7 +409,11 @@ class CassiniISS(oops.Host):
             return_all_planets (bool, optional): Include kernels for the eight planets,
                 Mercury to Neptune, not just Jupiter or Saturn.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
-                values to be passed to the :class:`~pdsparser.Pds3Label` parser.
+                values to be passed to the :class:`~pdsparser.Pds3Label` parser. The
+                method is "strict" unless they give another. The label is always read
+                with ``sources=True``, for the text of each time, but its "_source"
+                entries appear in `label_dict` and `dict` only if these options give
+                ``sources=True``, as those of :meth:`oops.host.Host.from_file` do.
             select (int | slice | str | tuple[int | slice | str, ...], optional): An
                 index, a slice, a name, or a tuple of these to apply to the observation,
                 treated as a tuple of one; None to return the observation itself. ISS
@@ -430,8 +434,9 @@ class CassiniISS(oops.Host):
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): Override
-                for the calibration or list of calibrations.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): The
+                calibrations to attach in place of the host's. None keeps the host's
+                calibrations and an empty list gives none.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
                 or more attributes of the Observation. The first item is the initial time
                 shift in seconds. The second item is a string indicating which attributes
@@ -451,15 +456,18 @@ class CassiniISS(oops.Host):
                 is accurate.
             parallel (Observation, optional): A parallel Observation (same origin and
                 time, different frame and FOV) relative to which this Observation has a
-                fixed offset.
+                fixed offset. Note that no more than one of `parallel` and `tracker` can
+                be specified.
 
         Returns:
             Snapshot | tuple[Snapshot, ...]: The observation, or the observation or tuple
             that `select` chooses, with these subfields:
 
-            * `host`, `instrument`, `detector`, `sampling`, `texp`, `spice_kernels`,
-              `spice_to_frame` (a rotation of 180 degrees about the boresight, from the
-              SPICE frame of the camera to the observation's frame), `spice_frame_name`,
+            * `host`, `instrument`, `detector`, `sampling`, `texp`, `spice_kernels` (the
+              basenames of the furnished SPICE kernels that apply to the observation,
+              with no C kernel when `frame` is given), `spice_to_frame` (a rotation of
+              180 degrees about the boresight, from the SPICE frame of the camera to the
+              observation's frame), `spice_frame_name`,
               `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
               `spice_frame_is_frozen` (False), always.
             * `filepath` and `basename`, which name the image file also when `fileinfo`
@@ -482,23 +490,26 @@ class CassiniISS(oops.Host):
               a keyword that repeats, when the image file was read.
 
         Raises:
+            TypeError: If a keyword argument is not one of those listed.
             FileNotFoundError: If the file, or the image file that a label read without
                 `astrometry` names, does not exist.
-            HostFormatError: If the label or the image file cannot be read or
+            OSError: If the file, or the file that a label read without `astrometry`
+                names, cannot be read.
+            oops.host.HostFormatError: If the label or the image file cannot be read or
                 interpreted: if it lacks an item that the observation needs or gives an
                 invalid one, if the image file ends before its array, or if the array is
-                not the size that the label gives. Subclass PdsHostError is raised if the
-                label cannot be parsed, and VicarHostError if the VICAR content of the
-                image file cannot be read, as for an image of more than one band. Each
-                message names the file.
+                not the size that the label gives. Subclass oops.host.PdsHostError is
+                raised if the label cannot be parsed, and oops.host.VicarHostError if the
+                VICAR content of the image file cannot be read, as for an image of more
+                than one band. Each message names the file.
             OopsValueError: Before any file is read, if `fast_distortion` is not True,
                 False or None, if `pds3_options` names an option that the PDS3 label
                 parser does not accept or an invalid method, or, when a PDS3 label is
                 read, if the parser cannot convert a value in it, such as the date
                 2005-02-30.
-            WrongHostError: If the file, or the VICAR header given, is not of a Cassini
-                ISS image; this includes a file whose name does not end in ".lbl" and
-                that is not a VICAR file. The message names the file.
+            oops.host.WrongHostError: If the file, or the VICAR header given, is not of a
+                Cassini ISS image; this includes a file whose name does not end in ".lbl"
+                and that is not a VICAR file. The message names the file.
         """
 
         # The arguments are checked first, so that an invalid call leaves the host
@@ -614,8 +625,9 @@ class CassiniISS(oops.Host):
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument. Note that this should only be used if you know in advance that
                 only WAC or only NAC image observations will be returned.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): Override
-                for the calibration or list of calibrations.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): The
+                calibrations to attach in place of the host's. None keeps the host's
+                calibrations and an empty list gives none.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
                 or more attributes of the Observation. The first item is the initial time
                 shift in seconds. The second item is a string indicating which attributes
@@ -635,7 +647,8 @@ class CassiniISS(oops.Host):
                 is accurate.
             parallel (Observation, optional): A parallel Observation (same origin and
                 time, different frame and FOV) relative to which this Observation has a
-                fixed offset.
+                fixed offset. Note that no more than one of `parallel` and `tracker` can
+                be specified.
 
         Returns:
             collections.abc.Iterator[Snapshot | tuple[Snapshot, ...]]: One observation, or
@@ -650,19 +663,23 @@ class CassiniISS(oops.Host):
             no point is followed by ".000".
 
         Raises:
+            TypeError: When called, if a keyword argument is not one of those listed.
             FileNotFoundError: If the label of `filepath` does not exist, or if
                 `supplement` names a file that does not exist; when the iteration starts,
                 if a table file does not exist.
-            HostIndexError: When called, if the label of the index or the supplement does
-                not describe a table that can be read; during the iteration, as the
-                reading of the rows finds that the supplement does not match the index.
+            OSError: When called, if a label cannot be read; when the iteration starts,
+                if a table file cannot be read.
+            oops.host.HostIndexError: When called, if the label of the index or the
+                supplement does not describe a table that can be read; during the
+                iteration, as the reading of the rows finds that the supplement does not
+                match the index.
             OopsValueError: When called, if `fast_distortion` is not True, False or
                 None, if `pds3_options` names an option that the PDS3 label parser does
                 not accept or an invalid method, or if the parser cannot convert a value
                 in the label of the index or the supplement.
-            PdsHostError: If the PDS3 label of the index or the supplement cannot be
-                parsed.
-            WrongHostError: If `filepath` is not a Cassini ISS index file.
+            oops.host.PdsHostError: If the PDS3 label of the index or the supplement
+                cannot be parsed.
+            oops.host.WrongHostError: If `filepath` is not a Cassini ISS index file.
         """
 
         # The keyword `filter` shadows the built-in on purpose: it is the public
@@ -785,7 +802,7 @@ class CassiniISS(oops.Host):
             'frame'       : 'CASSINI_ISS_' + camera,
             'cadence'     : oops.cadence.SnapCadence(tstart, texp),
             'fov'         : fov,
-            'calibrations': [],         # TBD
+            'calibrations': [],         # the host attaches none
         }
 
         # Apply standard overrides
@@ -1216,16 +1233,15 @@ class CassiniISS(oops.Host):
                 reconstructed C kernels of the Jupiter flyby and the cruise C kernels,
                 which the reconstructed kernels take precedence over where both cover a
                 time.
-            planets (int | list[int] | tuple[int, ...], optional): The planets to
+            planets (int | list[int], optional): The planets to
                 define, as for :meth:`~oops.Body.define_solar_system`. None or 0 means
                 all. Saturn (6) is always defined, because the spacecraft path is defined
                 from Saturn's, so a number or a list without 6, an empty list included,
                 gets 6 added; the list given is not changed.
-            asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore. The date also chooses the instrument kernel that the
-                fields of view come from. When none of the cruise C kernels, or none of
-                the gapfill C kernels, was released by the date, every kernel of that
-                set is loaded, as without a date.
+            asof (str, optional): Only use SPICE kernels released on or before
+                this date; None to ignore. A kind of kernel of which none was
+                released by the date is selected as without a date. The date also
+                chooses the instrument kernel that the fields of view come from.
             spk (str, optional): The set of SP kernels to load, 'reconstructed' or
                 'predicted' (case-insensitive); 'none' to load no SP kernels
                 automatically, leaving their handling to the caller.
