@@ -161,55 +161,50 @@ class _Cassini:
         _ = oops.path.SpicePath('CASSINI', 'SATURN')
 
         spicedb.open_db()
+        try:
+            span = (_Cassini.START_TIME, _Cassini.STOP_TIME)
+            spk = spk.upper()
+            if spk == 'NONE':
 
-        spk = spk.upper()
-        if spk == 'NONE':
+                # This means no SPK will ever be loaded; handling is manual
+                _Cassini.initialize_kernels([], _Cassini.SPK_LIST)
+                _Cassini.SPK_LOADED = np.ones(_Cassini.MONTHS, dtype='bool')
+            else:
+                kernels = spicedb.select_spk(-82, name='CAS-SPK-' + spk,
+                                             time=span, asof=asof)
+                _Cassini.SPK_KERNELS = kernels
+                _Cassini.initialize_kernels(kernels, _Cassini.SPK_LIST)
 
-            # This means no SPK will ever be loaded; handling is manual
-            _Cassini.initialize_kernels([], _Cassini.SPK_LIST)
-            _Cassini.SPK_LOADED = np.ones(_Cassini.MONTHS, dtype='bool')
-        else:
-            kernels = spicedb.select_spk(-82, name='CAS-SPK-' + spk,
-                                         time=(_Cassini.START_TIME, _Cassini.STOP_TIME),
-                                         asof=asof)
-            _Cassini.SPK_KERNELS = kernels
-            _Cassini.initialize_kernels(kernels, _Cassini.SPK_LIST)
+            ck = ck.upper()
+            if ck == 'NONE':
 
-        ck = ck.upper()
-        if ck == 'NONE':
+                # This means no CK will ever be loaded; handling is manual
+                _Cassini.initialize_kernels([], _Cassini.CK_LIST)
+                _Cassini.CK_LOADED = np.ones(_Cassini.MONTHS, dtype='bool')
+            else:
+                kernels = spicedb.select_ck(-82, name='CAS-CK-' + ck,
+                                            time=span, asof=asof)
 
-            # This means no CK will ever be loaded; handling is manual
-            _Cassini.initialize_kernels([], _Cassini.CK_LIST)
-            _Cassini.CK_LOADED = np.ones(_Cassini.MONTHS, dtype='bool')
-        else:
-            kernels = spicedb.select_ck(-82, name='CAS-CK-' + ck,
-                                        time=(_Cassini.START_TIME, _Cassini.STOP_TIME),
-                                        asof=asof)
+                # The cruise C kernels and the reconstructed C kernels of the Jupiter
+                # flyby are sets of their own. The cruise C kernels come first, so that
+                # reconstructed pointing, furnished after them, takes precedence where
+                # both cover a time, as late in 2003.
+                if ck == 'RECONSTRUCTED':
+                    kernels = (spicedb.select_ck(-82, name='CAS-CK-CRUISE',
+                                                 time=span, asof=asof)
+                               + kernels
+                               + spicedb.select_ck(-82, name='CAS-CK-JUP',
+                                                   time=span, asof=asof))
 
-            # The cruise C kernels and the reconstructed C kernels of the Jupiter flyby
-            # are sets of their own. The cruise C kernels come first, so that
-            # reconstructed pointing, furnished after them, takes precedence where both
-            # cover a time, as late in 2003.
-            if ck == 'RECONSTRUCTED':
-                kernels = (spicedb.select_ck(-82, name='CAS-CK-CRUISE',
-                                             time=(_Cassini.START_TIME,
-                                                   _Cassini.STOP_TIME),
-                                             asof=asof)
-                           + kernels
-                           + spicedb.select_ck(-82, name='CAS-CK-JUP',
-                                               time=(_Cassini.START_TIME,
-                                                     _Cassini.STOP_TIME),
-                                               asof=asof))
+                _Cassini.CK_KERNELS = kernels
+                _Cassini.initialize_kernels(kernels, _Cassini.CK_LIST)
 
-            _Cassini.CK_KERNELS = kernels
-            _Cassini.initialize_kernels(kernels, _Cassini.CK_LIST)
-
-        # Load extra kernels if necessary
-        if gapfill and ck not in ('PREDICTED', 'NONE'):
-            spicedb.furnish_kernels(spicedb.select_ck(-82, name='CAS-CK-GAPFILL',
-                                                      asof=asof))
-
-        spicedb.close_db()
+            # Load extra kernels if necessary
+            if gapfill and ck not in ('PREDICTED', 'NONE'):
+                spicedb.furnish_kernels(spicedb.select_ck(-82, name='CAS-CK-GAPFILL',
+                                                          asof=asof))
+        finally:
+            spicedb.close_db()
 
         _Cassini.initialized = True
 
@@ -239,7 +234,7 @@ class _Cassini:
 
         Every C kernel applicable near or within the interval `t0` to `t1` is furnished.
 
-        The time can be tai or tdb.
+        The times are in seconds TDB.
 
         Parameters:
             t0 (float): The start time in seconds.
@@ -255,7 +250,7 @@ class _Cassini:
         Every SPK kernel applicable near or within the interval `t0` to `t1` is
         furnished.
 
-        The time can be tai or tdb.
+        The times are in seconds TDB.
 
         Parameters:
             t0 (float): The start time in seconds.
@@ -464,7 +459,9 @@ class _Cassini:
         if not ck:
             types = [t for t in spicedb.KERNEL_TYPE_SORT_ORDER if t != 'CK']
 
-        return spicedb.used_basenames(types=types, time=time, inst=inst, sc=-82,
+        # spicedb compares times in seconds TAI
+        time_tai = tuple(julian.tai_from_tdb(t) for t in time)
+        return spicedb.used_basenames(types=types, time=time_tai, inst=inst, sc=-82,
                                       bodies=bodies)
 
 

@@ -291,6 +291,25 @@ def test_initialize_selects_kernel_sets(fake_spicedb: FakeSpiceDB, kind: str, se
         for name in sets]
 
 
+def test_initialize_closes_the_database(fake_spicedb: FakeSpiceDB) -> None:
+    _Cassini.initialize()
+    names = fake_spicedb.call_names()
+    assert names.index('open_db') < names.index('select_spk')
+    assert names[-1] == 'close_db'
+
+
+def test_initialize_closes_the_database_on_error(
+        fake_spicedb: FakeSpiceDB, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError('no such kernel set')
+
+    monkeypatch.setattr(spicedb, 'select_spk', fail)
+    with pytest.raises(RuntimeError, match='no such kernel set'):
+        _Cassini.initialize()
+
+    assert fake_spicedb.call_names()[-1] == 'close_db'
+
+
 def test_initialize_distributes_selected_kernels(fake_spicedb: FakeSpiceDB) -> None:
     spk = kernel_for_months('s.bsp', 30.2, 30.4)
     ck = kernel_for_months('c.bc', 200.2, 200.4)
@@ -472,6 +491,7 @@ def test_instrument_kernel_is_furnished_fast(fake_spicedb: FakeSpiceDB) -> None:
 
 _JUPITER_TIME = (_Cassini.TOUR - 100., _Cassini.TOUR - 99.)
 _SATURN_TIME = (_Cassini.TOUR, _Cassini.TOUR + 1.)
+_SATURN_TAI = tuple(julian.tai_from_tdb(t) for t in _SATURN_TIME)
 _PLANETS = [1, 199, 2, 299, 3, 399, 4, 499, 5, 599, 6, 699, 7, 799, 8, 899]
 
 
@@ -498,7 +518,7 @@ def test_used_kernels_bodies(fake_spicedb: FakeSpiceDB, time: tuple[float, float
 def test_used_kernels_query(fake_spicedb: FakeSpiceDB) -> None:
     assert _Cassini.used_kernels(_SATURN_TIME, 'iss') == fake_spicedb.used
     assert fake_spicedb.named('used_basenames') == [
-        ((), {'types': None, 'time': _SATURN_TIME, 'inst': 'iss', 'sc': -82,
+        ((), {'types': None, 'time': _SATURN_TAI, 'inst': 'iss', 'sc': -82,
               'bodies': [6, 699, 601, 602]})]
 
 
