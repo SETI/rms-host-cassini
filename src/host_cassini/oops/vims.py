@@ -277,7 +277,6 @@ class CassiniVIMS(oops.Host):
     #: "v1294638283_1.qub"; the supplement gives the label of the same cube.
     INDEX_FILE_KEY = ('VOLUME_ID', 'PATH_NAME', 'FILE_NAME')
 
-    _INSTRUMENT_KERNEL = None
     _initialized = False
 
     @staticmethod
@@ -845,9 +844,11 @@ class CassiniVIMS(oops.Host):
         ir_texp  = label['EXPOSURE_DURATION'][0] * 0.001 * _TIME_FACTOR
         vis_texp = label['EXPOSURE_DURATION'][1] * 0.001 * _TIME_FACTOR
 
-        # The exposure of the visible cadences has a floor, as in the reader of rms-oops,
-        # which keeps a zero or a -999 placeholder from giving an exposure that is not
-        # positive; the VIMS rework is to treat the placeholder as missing instead (#37)
+        # The exposure of the visible cadences has a floor, as in the reader of rms-oops.
+        # A cube's label can give a zero or a -999 placeholder as the exposure of a VIS
+        # channel that is on, which would make a cadence whose exposure is not positive;
+        # the floor gives such a channel a negligible exposure instead. (The index reader
+        # marks such a channel off, so it never reaches the cadences.)
         vis_texp_nonzero = max(vis_texp, 1.e-8)
 
         interframe_delay = label['INTERFRAME_DELAY_DURATION'] * 0.001 * _TIME_FACTOR
@@ -1475,9 +1476,8 @@ class CassiniVIMS(oops.Host):
                             mst_pck=mst_pck, irregulars=irregulars)
         _Cassini.load_instruments(asof=asof)
 
-        # Load the instrument kernel
-        CassiniVIMS._INSTRUMENT_KERNEL = _Cassini.spice_instrument_kernel(
-            'VIMS', asof=asof)[0]
+        # Furnish the instrument kernel; the host reads nothing from it
+        _Cassini.spice_instrument_kernel('VIMS', asof=asof)
         CassiniVIMS._initialized = True
 
     @staticmethod
@@ -1501,7 +1501,6 @@ class CassiniVIMS(oops.Host):
         Can be useful for debugging.
         """
 
-        CassiniVIMS._INSTRUMENT_KERNEL = None
         CassiniVIMS._initialized = False
         _Cassini.reset()
 

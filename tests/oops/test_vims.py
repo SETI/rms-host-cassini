@@ -212,9 +212,8 @@ def test_detection(label: dict[str, Any], expected: bool) -> None:
 ##########################################################################################
 
 
-def test_initialize_reads_instrument_kernel(fake_spicedb: FakeSpiceDB) -> None:
+def test_initialize_furnishes_instrument_kernel(fake_spicedb: FakeSpiceDB) -> None:
     CassiniVIMS.initialize()
-    assert CassiniVIMS._INSTRUMENT_KERNEL is fake_spicedb.kernel_dict
     assert fake_spicedb.named('select_inst')[-1][1]['inst'] == 'VIMS'
 
 
@@ -235,7 +234,6 @@ def test_reset_clears_state() -> None:
     CassiniVIMS.initialize()
     CassiniVIMS._reset()
     assert not CassiniVIMS._initialized
-    assert CassiniVIMS._INSTRUMENT_KERNEL is None
     assert not _Cassini.initialized
 
 

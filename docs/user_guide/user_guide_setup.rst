@@ -84,8 +84,8 @@ Initialization
 The first call to the ``from_file`` or ``from_index`` method of any of the three hosts
 loads the leap-second kernel, defines the planets, their moons, and the path of the
 spacecraft, and selects the kernels described above. The first call to each host also
-reads the instrument kernel of its instrument and, for ISS and UVIS, defines the fields
-of view. To select other kernels, call the ``initialize`` method of a host before
+furnishes the instrument kernel of its instrument and, for ISS and UVIS, reads the fields
+of view from it. To select other kernels, call the ``initialize`` method of a host before
 opening the first product:
 
 .. code-block:: python
@@ -132,7 +132,7 @@ opening the first product:
     None, the default, ignores the date. A kind of kernel of which none was released by
     the date is selected as without a date. The date applies to the planetary kernels,
     the ephemerides of the spacecraft, the C kernels, the clock, frame, and instrument
-    kernels, and the instrument kernel that each host reads in its first call. The cruise
+    kernels, and the instrument kernel that each host furnishes in its first call. The cruise
     kernels were released in 2018 and the gapfill kernels from 2014 through 2018, so a
     date during the mission loads every cruise kernel.
 
