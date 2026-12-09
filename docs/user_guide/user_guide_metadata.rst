@@ -262,7 +262,8 @@ Snapshot gives its counts at the start and the end of the exposure as the
 ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count`` subfields, as the
 PDS3 label or the VICAR header writes them. A UVIS or VIMS observation gives the counts
 of its product, as its label or index row writes them, such as ``1/1483232491.160``
-with the partition of the clock first; the VIS and IR observations of a VIMS cube both
-give the counts of the cube. The host computes the counts of the early
+with the partition of the clock first. The VIS and IR observations of a VIMS cube both
+give the counts of the cube, which mark the opening and the closing of the IR shutter,
+so for the VIS observation they need not be the start and the end of its exposures. The host computes the counts of the early
 cruise images, whose labels give a wrong start count (see
 :doc:`user_guide_appendix_cruise`).
