@@ -1308,9 +1308,6 @@ class CassiniISS(oops.Host):
             fovs[detector, 'FULL', None] = full_fov_none
             fovs[detector, 'SUM2', None] = oops.fov.SubsampledFOV(full_fov_none, 2)
             fovs[detector, 'SUM4', None] = oops.fov.SubsampledFOV(full_fov_none, 4)
-            fovs[detector, 'FULL'] = full_fov_none
-            fovs[detector, 'SUM2'] = oops.fov.SubsampledFOV(full_fov_none, 2)
-            fovs[detector, 'SUM4'] = oops.fov.SubsampledFOV(full_fov_none, 4)
 
         CassiniISS._FOVS = fovs
         CassiniISS._initialized = True

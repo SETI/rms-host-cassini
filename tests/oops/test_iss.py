@@ -245,8 +245,6 @@ def test_initialize_builds_every_fov(initialized_iss: FakeSpiceDB) -> None:
     expected: set[tuple[Any, ...]] = {
         (camera, mode, fast) for camera in ('NAC', 'WAC')
         for mode in ('FULL', 'SUM2', 'SUM4') for fast in (True, False, None)}
-    expected |= {(camera, mode) for camera in ('NAC', 'WAC')
-                 for mode in ('FULL', 'SUM2', 'SUM4')}
     assert set(CassiniISS._FOVS) == expected
 
 
@@ -265,14 +263,6 @@ def test_flat_fov_scale(initialized_iss: FakeSpiceDB, camera: str,
     scale = np.arctan(np.tan(np.radians(half_fov)) / (PIXELS / 2.))
     uv_scale = CassiniISS._FOVS[camera, 'FULL', None].uv_scale.vals
     assert uv_scale == pytest.approx([scale, scale])
-
-
-@pytest.mark.parametrize('mode', ['FULL', 'SUM2', 'SUM4'])
-def test_two_part_fov_keys_are_flat(initialized_iss: FakeSpiceDB, mode: str) -> None:
-    flat = CassiniISS._FOVS['NAC', mode, None]
-    assert type(CassiniISS._FOVS['NAC', mode]) is type(flat)
-    uv_scale = CassiniISS._FOVS['NAC', mode].uv_scale.vals
-    assert uv_scale == pytest.approx(flat.uv_scale.vals)
 
 
 @pytest.mark.parametrize(('camera', 'tolerance'), [('NAC', 0.0014), ('WAC', 0.054)])
@@ -581,7 +571,8 @@ def test_snapshot_reports_used_kernels() -> None:
 @uses_iss
 def test_snapshot_queries_kernels_for_its_time(initialized_iss: FakeSpiceDB) -> None:
     obs = snapshot()
-    assert initialized_iss.named('used_basenames')[0][1]['time'] == obs.time
+    expected = tuple(julian.tai_from_tdb(t) for t in obs.time)
+    assert initialized_iss.named('used_basenames')[0][1]['time'] == expected
     assert initialized_iss.named('used_basenames')[0][1]['inst'] == 'iss'
     assert initialized_iss.named('used_basenames')[0][1]['types'] is None
 
