@@ -1,6 +1,7 @@
 ##########################################################################################
 # host_cassini/oops/uvis.py
 ##########################################################################################
+"""The host for the Cassini Ultraviolet Imaging Spectrograph (UVIS)."""
 
 import numbers
 import re
@@ -9,17 +10,37 @@ import numpy as np
 import julian
 
 from filecache import FCPath
+from pdsparser import Pds3Label
 
 import oops
 from oops.host import HostFormatError, HostIndexError
-from ._cassini import (_Cassini, _cassini_obs_id_code, _CMATRIX_ROTATION,
-                       _pds3_options_with_defaults)
+from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors, _label_dict,
+                       _metadata_subfields, _pds3_options_with_defaults, _without_nulls)
 
 __all__ = ['CassiniUVIS']
 
-_DEBUG = False      # True to assert that the data array must have null values outside the
-                    # active windows
-_ARRAY_NULL = 65535  # Incorrectly -1 in many labels
+
+# The bands and lines of the EUV and FUV detectors, which are the full extent of every
+# QUBE; an index row gives only the window within them
+_DETECTOR_BANDS = 1024
+_DETECTOR_LINES = 64
+
+# The length of one HDAC integration in milliseconds. An index row gives the sampling
+# interval of an HDAC time series only as DWELL_TIME, the number of integrations at each
+# filament level. SAMPLING_PARAMETER_INTERVAL in the product labels is 125 ms times
+# DWELL_TIME (#33).
+_HDAC_INTEGRATION_MS = 125
+
+# The keys of the PDS3 objects of the three kinds of UVIS product, each a pointer to the
+# data file too
+_PRODUCT_OBJECTS = ('QUBE', 'TIME_SERIES', 'SPECTRUM')
+
+# The correction to the text of a UVIS product label, as (pattern, replacement), which
+# CassiniUVIS._correct_label_text applies before the parser reads the label: a comma after
+# a number at the end of a line, which the strict parser refuses:
+#     RIGHT_ASCENSION           = 182.089,
+# The comma is deleted.
+_TRAILING_COMMA = (r'(?m)^([A-Z][A-Z0-9_]* *= *[-+]?[\d.]+),[ \t]*$', r'\1')
 
 # DATA_SET_ID of a Cassini UVIS product: CO-<S, J or X>-UVIS-...
 _UVIS_DATA_SET_ID = re.compile(r'CO-[A-Z]-UVIS-')
@@ -111,6 +132,16 @@ class CassiniUVIS(oops.Host):
     #: that appears in its error messages.
     NAME = 'Cassini UVIS'
 
+    # The order of the supplements is SETI/rms-data-projects#255 item 1.
+    #
+    #: A supplement can list the products in another order than the index, so each index
+    #: row is paired with the supplement row for the same product.
+    MERGE_SUPPLEMENT_BY_FILE = True
+
+    #: The UVIS index has no VOLUME_ID column; its FILE_NAME already begins with the
+    #: volume, as in "/COUVIS_0010/DATA/D2005_001/EUV2005_001_00_00.LBL".
+    INDEX_FILE_KEY = ('FILE_NAME',)
+
     _INSTRUMENT_KERNEL = None
     _FOVS = {}
     _initialized = False
@@ -119,8 +150,12 @@ class CassiniUVIS(oops.Host):
     def from_file(fileinfo, *, enclose=False, pds3_options=None, select=None,
                   astrometry=False, target=None, lightsource=None, path=None, frame=None,
                   cadence=None, fov=None, calibrations=None, timeshift=None,
-                  navigation=None, tracker=None, parallel=None, **kwargs):
+                  navigation=None, tracker=None, parallel=None):
         """One or more Observations based on the label of a Cassini UVIS file.
+
+        The label is read, and unless `astrometry` is True, so is the data file that it
+        names. The label is parsed with the "strict" method unless `pds3_options` gives
+        another, after the correction of the known defect of the archive's labels.
 
         Parameters:
             fileinfo (str | pathlib.Path | FCPath | Pds3Label): The path to the PDS3 label
@@ -128,16 +163,22 @@ class CassiniUVIS(oops.Host):
             enclose (bool, optional): True to return a single observation, regardless of
                 how many windows are defined. If multiple windows are used, then the
                 observation (and the optional data array) are defined by the enclosing
-                limits in line and band, and the binning is assumed to be 1. If False and
-                multiple windows are used, the function returns a tuple of observations
-                rather than a single observation.
+                limits in line and band, without binning; its subfields `line_bin` and
+                `band_bin` give the smallest line and band binning of the windows, which
+                is not applied. If False and multiple windows are used, the function
+                returns a tuple of observations rather than a single observation.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
-                values to be passed to the :class:`~pdsparser.Pds3Label` parser.
-            select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
-                or a tuple of indices and slices to apply to the returned observations,
-                treating a single observation as a tuple of one. For example, if the file
-                defines two windows but `select=1`, only the second window's observation
-                is returned.
+                values to be passed to the :class:`~pdsparser.Pds3Label` parser. The
+                method is "strict" unless they give another. The label is always read
+                with ``sources=True``, for the text of each time, but its "_source"
+                entries appear in `label_dict` and `dict` only if these options give
+                ``sources=True``, as those of :meth:`oops.host.Host.from_file` do.
+            select (int | slice | str | tuple[int | slice | str, ...], optional): An
+                index, a slice, a name, or a tuple of these to apply to the returned
+                observations, treating a single observation as a tuple of one. UVIS gives
+                its observations no names, so a name raises OopsValueError. For example,
+                if the file defines two windows but `select=1`, only the second window's
+                observation is returned.
             astrometry (bool, optional): True to specify that the returned Observations
                 will only be used for timing and astrometry. In this case, no data arrays
                 are read and returned in the Observations.
@@ -146,15 +187,19 @@ class CassiniUVIS(oops.Host):
                 Use "NONE" for inertial pointing, indicating that no Solar System body
                 was tracked.
             lightsource (oops.LightSource, optional): Override for the LightSource of
-                every observation, which is otherwise the Sun.
+                every observation, which is otherwise the star that OBSERVATION_ID names,
+                when it names one that oops knows, and the Sun if not. The product labels
+                of the archive give OBSERVATION_ID as a number, which names no star, so
+                for them it is the Sun; the index rows give it as text.
             path (str | oops.Path, optional): Override for the Path of the observer.
             frame (str | oops.Frame, optional): Override for the Frame of the observing
-                instrument.
+                instrument, such as a :class:`~oops.frame.Cmatrix`, used as given.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
-            fov (oops.FOV, optional): Override for the full FOV of the detector, before
-                any windowing and binning.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): Override
-                for the calibration or list of calibrations.
+            fov (oops.FOV, optional): Override for the FOV of every observation, used as
+                given in place of the FOV after windowing and binning.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): The
+                calibrations to attach in place of the host's. None keeps the host's
+                calibrations and an empty list gives none.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
                 or more attributes of each Observation. The first item is the initial time
                 shift in seconds. The second item is a string indicating which attributes
@@ -172,11 +217,10 @@ class CassiniUVIS(oops.Host):
                 of "start", "midtime", and "end", indicating the time within the
                 Observation at which the target body's calculated position within the FOV
                 is accurate.
-                Note that no more than one of `parallel` and `tracker` can be specified.
             parallel (Observation, optional): A parallel Observation (same origin and
                 time, different frame and FOV) relative to which each Observation has a
-                fixed offset.
-            **kwargs: Additional keyword arguments; they are accepted and ignored.
+                fixed offset. Note that no more than one of `parallel` and `tracker` can
+                be specified.
 
         Returns:
             Observation | tuple[Observation, ...]: A :class:`~oops.observation.Pixel` for
@@ -186,34 +230,59 @@ class CassiniUVIS(oops.Host):
             `enclose` is True. With `select`, the observation chosen by an index, or a
             tuple of the observations chosen by a slice or a tuple.
 
-            Each observation has subfields `dict`, `host`, `instrument`, `detector`,
-            `product_type`, `line_window`, `line_bin`, `band_window`, `band_bin`,
-            `samples`, `label_target`, `observation_id`, `filepath` and `basename`;
-            `sampling` unless it is a TIME_SERIES; and `data` unless `astrometry` is True.
+            Each observation has subfields `dict`, `label_dict`, `host`, `instrument`,
+            `detector`, `product_type`, `line_window`, `line_bin`, `band_window`,
+            `band_bin`, `samples`, `spice_kernels` (the basenames of the furnished SPICE
+            kernels that apply to the observation, with no C kernel when `frame` is
+            given), `spice_to_frame` (the identity, because the observation's frame is
+            the SPICE frame itself),
+            `spice_frame_name`, `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id`
+            (-82) and
+            `spice_frame_is_frozen` (False); `sampling` unless it is a TIME_SERIES;
+            `label_target`, `observation_id`, `spacecraft_clock_start_count` and
+            `spacecraft_clock_stop_count` when the label gives their items;
+            `filepath`, `basename` and `image_url`, which name the data file;
+            `label_url` and `label_abspath`, which name the label; and `image_abspath`
+            and `data`, unless `astrometry` is True. `label_dict` is the parsed label, as
+            its parser gives it, and `dict` is the same without the values that PDS3
+            writes for no value ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---"
+            or the empty string), each of which is left out, or None in a list.
+
+            Every date and time in `label_dict` and `dict` is the text that the label
+            writes, character for character, such as "2017-001T03:49:53.166" or
+            "2017-12-21". The keys that the label parser adds, such as "START_TIME_fmt",
+            are as it gives them. The observation's times come from the label's text at
+            its full precision.
 
         Raises:
-            HostFormatError: If some aspect of the label or file is not valid or describes
-                an unsupported option.
+            TypeError: If a keyword argument is not one of those listed.
+            FileNotFoundError: If the label, or the data file of a label read without
+                `astrometry`, does not exist.
+            OSError: If the file, or the file that a label read without `astrometry`
+                names, cannot be read.
+            oops.host.HostFormatError: If the label or the data file cannot be read or
+                interpreted: if the label lacks an item that the observation needs, gives
+                an invalid one or describes an unsupported option, or if the data file
+                does not hold the number of values that the label gives. Subclass
+                oops.host.PdsHostError is raised if the label cannot be parsed. Each
+                message names the file.
             OopsIndexError: If an index in `select` is out of range.
             OopsTypeError: If `select` has an invalid type.
-            OopsValueError: If `select` is a string.
-            OSError: If `filepath` cannot be read.
+            OopsValueError: If `select` is a string; before any file is read, if
+                `pds3_options` names an option that the PDS3 label parser does not accept
+                or an invalid method; if the parser cannot convert a value in the label,
+                such as the date 2005-02-30.
+            oops.host.WrongHostError: If the file is not the label of a Cassini UVIS
+                product.
         """
+
+        # The options are checked first, so that an invalid call leaves the host
+        # uninitialized and a later explicit initialize() still takes effect
+        pds3_options = _pds3_options_with_defaults(pds3_options)
 
         CassiniUVIS.initialize()  # define everything the first time through; use
                                   # defaults unless initialize() was called explicitly.
 
-        # Default Pds3Label options are method="fast", sources=False
-        pds3_options = _pds3_options_with_defaults(pds3_options)
-
-        # Read the label
-        fileinfo = CassiniUVIS._read_fileinfo(fileinfo, formats='P',
-                                              astrometry=astrometry,
-                                              pds3_options=pds3_options)
-        filepath = FCPath(fileinfo.filepath)
-        label = fileinfo.as_dict()
-
-        # Construct and return the Observation(s)
         overrides = {
             'target'      : target,
             'lightsource' : lightsource,
@@ -228,50 +297,87 @@ class CassiniUVIS(oops.Host):
             'parallel'    : parallel,
         }
 
-        return CassiniUVIS._make_observations(label, filepath, astrometry=astrometry,
-                                              enclose=enclose, overrides=overrides,
-                                              select=select)
+        given = fileinfo.filepath if isinstance(fileinfo, Pds3Label) else fileinfo
+        with _file_errors(given):
+            # Read with the source text of each value, which gives each time's text
+            fileinfo = CassiniUVIS._read_fileinfo(fileinfo, formats='P',
+                                                  astrometry=astrometry,
+                                                  pds3_options={**pds3_options,
+                                                                'sources': True})
+            label_path = FCPath(fileinfo.filepath)
+            label = _label_dict(fileinfo, pds3_options,
+                                CassiniUVIS._correct_label_text)
+            key = next((key for key in _PRODUCT_OBJECTS if key in label), 'SPECTRUM')
+            image_path = label_path.with_name(label['^' + key])
+            subfields = _metadata_subfields(_without_nulls(label))
+            subfields['label_dict'] = label
+            return CassiniUVIS._make_observations(label, image_path=image_path,
+                                                  label_path=label_path,
+                                                  astrometry=astrometry,
+                                                  enclose=enclose, overrides=overrides,
+                                                  select=select, subfields=subfields)
 
     @staticmethod
-    def from_index(filepath, *, enclose=False, supplement=None, label=None,
-                   row_dicts=None, pds3_options=None, filter=None, select=None,
-                   target=None, lightsource=None, path=None, frame=None, cadence=None,
-                   fov=None, calibrations=None, timeshift=None, navigation=None,
-                   tracker=None, parallel=None, **kwargs):
-        """A list of Observations, one for each row of a data file index.
+    def from_index(filepath, *, supplement=oops.Host.SUPPLEMENT, label=None,
+                   row_dicts=None, enclose=False, pds3_options=None, filter=None,
+                   select=None, target=None, lightsource=None, path=None, frame=None,
+                   cadence=None, fov=None, calibrations=None, timeshift=None,
+                   navigation=None, tracker=None, parallel=None):
+        """An iterator over Observations, one entry for each row of a data file index.
+
+        It reads a metadata index of the PDS Ring-Moon Systems Node, such as
+        metadata/COUVIS_0xxx/COUVIS_0001/COUVIS_0001_index.lbl, with its supplement,
+        which a UVIS index needs. The call reads the labels of both tables; the rows are
+        read as the iteration proceeds, 100 at a time, and each row's observations are
+        built when the iteration reaches it. A caller that needs ``len()`` or indexing
+        wraps the call in ``list()``.
+
+        Each index row is paired with the supplement row for the same product, wherever
+        it is in the supplement: the index's FILE_NAME, which begins with the volume,
+        names the same file as the supplement's VOLUME_ID and FILE_SPECIFICATION_NAME,
+        compared without regard to case or extension. No other column is compared.
+
+        Each row's observation is the one that :meth:`from_file` gives for the product
+        with `astrometry` True, built from the row's columns: the kind of product from
+        DATA_OBJECT_TYPE; the window and binning of a QUBE or SPECTRUM from
+        MINIMUM_BAND_NUMBER, MAXIMUM_BAND_NUMBER, BAND_BINNING_FACTOR,
+        WINDOW_MINIMUM_LINE_NUMBER, WINDOW_MAXIMUM_LINE_NUMBER and LINE_BINNING_FACTOR;
+        the number of samples of a QUBE or TIME_SERIES from LINE_SAMPLES; and the
+        sampling interval of an HSP time series from INTEGRATION_DURATION, in
+        milliseconds, or of an HDAC time series from DWELL_TIME, in integrations of 125
+        milliseconds. A row gives one window, so for a QUBE with several windows it gives
+        the window that encloses them all, binned by the smallest of their binnings,
+        where :meth:`from_file` with `enclose` gives the same window unbinned.
 
         Parameters:
             filepath (str | pathlib.Path | FCPath): The full path to the PDS label of a
                 data file index.
-            enclose (bool, optional): True to return a single observation for each row,
-                regardless of how many windows are defined. If multiple windows are used,
-                then the observation (and the optional data array) are defined by the
-                enclosing limits in line and band, and the binning is assumed to be 1. If
-                False and multiple windows are used, the function returns a tuple of
-                observations rather than a single observation.
-            supplement (str | pathlib.Path | FCPath, optional): The path to the PDS label
-                of a supplemental index file. This file must have the same records in the
-                same order as the table described by `filepath`. If not specified, the
-                directory of `filepath` will be searched for a file whose name matches
-                except that "_index" is replaced by "_supplemental_index" in upper or
-                lower case.
+            supplement (str | pathlib.Path | FCPath | object, optional): The path to the
+                PDS label of the supplemental index file, in any directory. The default,
+                `oops.Host.SUPPLEMENT`, reads the file beside `filepath` whose name has
+                "_supplemental_index" in place of "_index". None raises an error, because
+                the supplement is required.
             label (Pds3Label, optional): The PDS label of `filepath` if it has already
                 been read.
-            row_dicts (list[dict[str, Any]], optional): A list of dictionaries, one per
-                row of the index, if `filepath` and `supplement` have already been read.
-                If provided, `supplement` is ignored.
+            row_dicts (collections.abc.Iterable[dict[str, Any]], optional): The rows of
+                the index, already merged with the supplement, one dictionary per row, if
+                `filepath` has already been read. If provided, the tables are not read
+                and `supplement` is ignored.
+            enclose (bool, optional): Accepted as in :meth:`from_file`, but it has no
+                effect: an index row gives one window, so each row gives one observation.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
-                values to be passed to the :class:`~pdsparser.Pds3Label` parser.
+                values to be passed to the :class:`~pdsparser.Pds3Label` parser, with
+                which the label of the index, and with their method the label of the
+                supplement, are parsed. The method is "strict" unless they give another.
             filter (dict[str, Any], optional): A dictionary of index column names and
                 their values or a set or tuple of values. If provided, only rows of the
                 index in which each named column equals the value, falls in the set of
                 values, or falls in a range defined by a tuple of two values, will be
-                included in the returned list.
-            select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
-                or a tuple of indices and slices to apply to the observations of each row,
-                treating a single observation as a tuple of one. For example, if a row
-                defines two windows but `select=1`, only the second window's observation
-                is returned.
+                included.
+            select (int | slice | str | tuple[int | slice | str, ...], optional): An
+                index, a slice, a name, or a tuple of these to apply to the observation
+                of each row, treated as a tuple of one. UVIS gives its observations no
+                names, so a name raises OopsValueError.
             target (str | oops.Body, optional): Override for the default target Body of
                 every observation. Use "NONE" for inertial pointing, indicating that no
                 Solar System body was tracked.
@@ -279,12 +385,13 @@ class CassiniUVIS(oops.Host):
                 of every observation.
             path (str | oops.Path, optional): Override for the Path of the observer.
             frame (str | oops.Frame, optional): Override for the Frame of the observing
-                instrument.
+                instrument, such as a :class:`~oops.frame.Cmatrix`, used as given.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): Override
-                for the calibration or list of calibrations.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): The
+                calibrations to attach in place of the host's. None keeps the host's
+                calibrations and an empty list gives none.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
                 or more attributes of the Observation. The first item is the initial time
                 shift in seconds. The second item is a string indicating which attributes
@@ -304,37 +411,57 @@ class CassiniUVIS(oops.Host):
                 is accurate.
             parallel (Observation, optional): A parallel Observation (same origin and
                 time, different frame and FOV) relative to which this Observation has a
-                fixed offset.
-            **kwargs: Additional keyword arguments, ignored here except as noted below.
+                fixed offset. Note that no more than one of `parallel` and `tracker` can
+                be specified.
 
         Returns:
-            list[Observation | ObsArray]: The list of Observations or arrays of
-            Observations, one for each filtered row of the index file.
+            collections.abc.Iterator[Observation | ObsArray]: The one Observation of each
+            filtered row of the index file, in index order, or the observation or tuple
+            that `select` chooses from it. Each has the subfields of :meth:`from_file`
+            with `astrometry` True, except `label_dict` and the file subfields:
+            `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME joined by "/",
+            relative to the root of the volumes, and `basename` is the file name. `dict`
+            is the merged row as the tables give it, with the "_mask" entry of each
+            column.
 
         Raises:
-            HostFormatError: If some aspect of an index row is not valid or describes an
-                unsupported option.
-            HostIndexError: If the supplement does not match the index row for row, or
-                if `row_dicts` has no supplemental index merged in.
-            PdsHostError: If the PDS3 label cannot be parsed.
-            OSError: If `filepath` or `supplement` cannot be read.
-            WrongHostError: If `filepath` is not a Cassini UVIS index file.
+            TypeError: When called, if a keyword argument is not one of those listed.
+            FileNotFoundError: If the label of `filepath` or of the supplement does not
+                exist; when the iteration starts, if a table file does not exist.
+            OSError: When called, if a label cannot be read; when the iteration starts,
+                if a table file cannot be read.
+            oops.host.HostIndexError: When called, if `supplement` is None while
+                `row_dicts` is not given, or if the label of the index or the supplement
+                does not describe a table that can be read; during the iteration, as the
+                reading of the rows finds that the supplement does not list the index's
+                products.
+            OopsValueError: When called, if `pds3_options` names an option that the PDS3
+                label parser does not accept or an invalid method, or if the parser
+                cannot convert a value in the label of the index or the supplement.
+            oops.host.PdsHostError: If the PDS3 label of the index or the supplement
+                cannot be parsed.
+            oops.host.WrongHostError: If `filepath` is not a Cassini UVIS index file.
         """
+
+        # The keyword `filter` shadows the built-in on purpose: it is the public
+        # keyword of from_index in oops and in every host, and the built-in is not
+        # used here.
+
+        # The arguments are checked first, so that an invalid call leaves the host
+        # uninitialized and a later explicit initialize() still takes effect
+        if supplement is None and row_dicts is None:
+            raise HostIndexError(f'Cassini UVIS index needs its supplemental index: '
+                                 f'{filepath}')
+        pds3_options = _pds3_options_with_defaults(pds3_options)
 
         CassiniUVIS.initialize()
 
-        # Read and filter the index table
-        if row_dicts is None:
-            supplement = supplement or oops.Host.SUPPLEMENT     # supplement is required
-            row_dicts = CassiniUVIS._read_index_rows(filepath, supplement=supplement,
-                                                     validate=CassiniUVIS._validate_index,
-                                                     pds3_options=pds3_options)
-
-        # The file path and most of the observation's parameters come from the supplement
-        if row_dicts and 'FILE_SPECIFICATION_NAME' not in row_dicts[0]:
-            raise HostIndexError(f'Cassini UVIS needs a supplemental index: {filepath}')
-
-        row_dicts = oops.Host._filter_index_rows(row_dicts, filter)
+        # The index's FILE_NAME and the supplement's FILE_SPECIFICATION_NAME name the
+        # same file, but the other columns that the two tables share write the same
+        # value differently, -999 against -9.9e+99 for a fill, so no column is compared
+        rows = CassiniUVIS._index_rows(filepath, supplement=supplement, label=label,
+                                       row_dicts=row_dicts, pds3_options=pds3_options,
+                                       filter=filter, validate=())
 
         overrides = {
             'target'      : target,
@@ -350,61 +477,113 @@ class CassiniUVIS(oops.Host):
             'parallel'    : parallel,
         }
 
-        # Create the list of Observations
-        obslist = []
-        for row_dict in row_dicts:
-            fpath = row_dict['VOLUME_ID'] + '/' + row_dict['FILE_SPECIFICATION_NAME']
-            item = CassiniUVIS._make_observations(row_dict, fpath, astrometry=True,
-                                                  enclose=enclose, overrides=overrides,
-                                                  select=select)
-            obslist.append(item)
+        # Build each row's observations when the iteration reaches it
+        def observations():
+            """Generate the observations of each filtered row."""
 
-        return obslist
+            for row_dict in rows:
+                image_path = (str(row_dict['VOLUME_ID']) + '/'
+                              + str(row_dict['FILE_SPECIFICATION_NAME']))
+                yield CassiniUVIS._make_observations(
+                    CassiniUVIS._label_from_index_row(row_dict), image_path=image_path,
+                    label_path=None, astrometry=True, enclose=enclose,
+                    overrides=overrides, select=select,
+                    subfields=_metadata_subfields(row_dict))
 
-    @staticmethod
-    def _validate_index(indx_dict, supp_dict):
-        """Raise an exception if the index row and supplement row do not match."""
-
-        full_path = indx_dict['FILE_NAME']
-
-        if 'VOLUME_ID' not in supp_dict:
-            raise HostIndexError('missing VOLUME_ID in supplemental index')
-        volume_id = supp_dict['VOLUME_ID']
-        if volume_id not in full_path:
-            raise HostIndexError(f'VOLUME_IDs do not match: "{volume_id}", '
-                                 f'"{full_path}"')
-
-        if 'FILE_SPECIFICATION_NAME' not in supp_dict:
-            raise HostIndexError('missing FILE_SPECIFICATION_NAME in supplemental index')
-        file_spec = supp_dict['FILE_SPECIFICATION_NAME']
-        if file_spec not in full_path:
-            raise HostIndexError(f'file paths do not match: "{file_spec}", '
-                                 f'"{full_path}"')
-
-        return True
+        return observations()
 
     @staticmethod
-    def _make_observations(label, filepath, *, astrometry, enclose, overrides,
-                           select=None):
+    def _label_from_index_row(row_dict):
+        """A UVIS label dictionary built from one row of an index merged with its
+        supplemental index.
+
+        A row names the kind of product in DATA_OBJECT_TYPE, where a product label has
+        a QUBE, TIME_SERIES or SPECTRUM object, so the object is built from the row's
+        columns.
+
+        Parameters:
+            row_dict (dict[str, Any]): The merged row. It is not modified.
+
+        Returns:
+            dict[str, Any]: A copy of `row_dict`, plus the object that DATA_OBJECT_TYPE
+            names, with the keywords of that object that :meth:`_make_observations`
+            reads, as :meth:`from_index` describes.
+        """
+
+        kind = row_dict['DATA_OBJECT_TYPE']
+        label = dict(row_dict)
+
+        if kind == 'TIME_SERIES':
+            if row_dict['PRODUCT_ID'].startswith('HDAC'):
+                interval = _HDAC_INTEGRATION_MS * int(row_dict['DWELL_TIME'])
+            else:
+                interval = float(row_dict['INTEGRATION_DURATION'])
+            label['TIME_SERIES'] = {
+                'ROWS'                       : int(row_dict['LINE_SAMPLES']),
+                'COLUMNS'                    : 1,
+                'SAMPLING_PARAMETER_UNIT'    : 'MILLISECOND',
+                'SAMPLING_PARAMETER_INTERVAL': interval,
+            }
+            return label
+
+        line0 = int(row_dict['WINDOW_MINIMUM_LINE_NUMBER'])
+        line1 = int(row_dict['WINDOW_MAXIMUM_LINE_NUMBER'])
+        line_bin = int(row_dict['LINE_BINNING_FACTOR'])
+        band0 = int(row_dict['MINIMUM_BAND_NUMBER'])
+        band1 = int(row_dict['MAXIMUM_BAND_NUMBER'])
+        band_bin = int(row_dict['BAND_BINNING_FACTOR'])
+
+        if kind == 'SPECTRUM':
+            label['SPECTRUM'] = {
+                'ROWS'              : (band1 - band0 + 1) // band_bin,
+                'COLUMNS'           : 1,
+                'UL_CORNER_SPATIAL' : line0,
+                'LR_CORNER_SPATIAL' : line1,
+                'BIN_SPATIAL'       : line_bin,
+                'UL_CORNER_SPECTRAL': band0,
+                'LR_CORNER_SPECTRAL': band1,
+                'BIN_SPECTRAL'      : band_bin,
+            }
+            return label
+
+        # A qube whose line window bins to a single line was stored with one line
+        lines = 1 if line1 - line0 + 1 == line_bin else _DETECTOR_LINES
+        label['QUBE'] = {
+            'CORE_ITEMS'    : [_DETECTOR_BANDS, lines, int(row_dict['LINE_SAMPLES'])],
+            'UL_CORNER_LINE': line0,
+            'LR_CORNER_LINE': line1,
+            'LINE_BIN'      : line_bin,
+            'UL_CORNER_BAND': band0,
+            'LR_CORNER_BAND': band1,
+            'BAND_BIN'      : band_bin,
+        }
+        return label
+
+    @staticmethod
+    def _make_observations(label, *, image_path, label_path, astrometry, enclose,
+                           overrides, select, subfields):
         """The observation(s) described by a UVIS label.
 
         Parameters:
-            label (dict): The label content from a detached PDS3 label.
-            filepath (FCPath): The path to the cube or to its detached PDS3 label.
+            label (dict): The label content from a detached PDS3 label, or one built from
+                an index row.
+            image_path (str | FCPath): The data file, an FCPath for a file and the
+                relative path that the index gives for a row.
+            label_path (FCPath | None): The PDS3 label that was read; None for a row.
             astrometry (bool): True to omit the data arrays.
-            enclose (bool): True to return a single observation for each row, regardless
-                of how many windows are defined. If multiple windows are used, then the
-                observation (and the optional data array) are defined by the enclosing
-                limits in line and band, and the binning is assumed to be 1. If False and
-                multiple windows are used, the function returns a tuple of observations
-                rather than a single observation.
+            enclose (bool): True to return a single observation, regardless of how many
+                windows are defined, as :meth:`from_file` describes; a label built from
+                an index row defines one window.
             overrides (dict): The standard override options of :meth:`from_file`.
-            select (int | slice | tuple[int | slice, ...], optional): An index, a slice,
-                or a tuple of indices and slices to apply to the returned observations,
-                treating a single observation as a tuple of one.
+            select (int | slice | str | tuple[int | slice | str, ...] | None): An index,
+                a slice, a name, or a tuple of these to apply to the returned
+                observations, treating a single observation as a tuple of one; None for
+                all.
+            subfields (dict[str, Any]): The subfields that come from the metadata, which
+                each observation receives.
 
         Returns:
-            Observation | tuple[Observation, ...]: Observation(s) from `filepath` after
+            Observation | tuple[Observation, ...]: Observation(s) from the product after
             `select` has been applied.
 
         Raises:
@@ -421,14 +600,19 @@ class CassiniUVIS(oops.Host):
 
         # Figure out the PDS object class and get the observation(s)
         if 'QUBE' in label:
-            result = CassiniUVIS._get_qube(filepath, label, enclose,
+            result = CassiniUVIS._get_qube(image_path, label, enclose,
                                            astrometry=astrometry, overrides=overrides)
         elif 'TIME_SERIES' in label:
-            result = CassiniUVIS._get_time_series(filepath, label, astrometry=astrometry,
+            result = CassiniUVIS._get_time_series(image_path, label,
+                                                  astrometry=astrometry,
                                                   overrides=overrides)
         else:
-            result = CassiniUVIS._get_spectrum(filepath, label, astrometry=astrometry,
+            result = CassiniUVIS._get_spectrum(image_path, label, astrometry=astrometry,
                                                overrides=overrides)
+
+        for obs in (result if isinstance(result, tuple) else (result,)):
+            oops.Host._set_path_attributes(obs, image_path, label_path)
+            obs.insert_subfields(subfields)
 
         if select is None:
             return result
@@ -441,7 +625,7 @@ class CassiniUVIS(oops.Host):
         """The observation object given that it is a QUBE.
 
         Parameters:
-            filepath (FCPath): The full path to the PDS label.
+            filepath (str | FCPath): The data file, which is read for the array.
             label (dict): The PDS label as a dictionary.
             enclose (bool): True to combine multiple windows into a single observation
                 defined by their enclosing limits in line and band; False to return one
@@ -472,7 +656,7 @@ class CassiniUVIS(oops.Host):
             if info['SUFFIX_ITEMS'] != [0, 0, 0]:
                 raise HostFormatError(f'unexpected QUBE SUFFIX_ITEMS in {filepath}')
 
-            array = CassiniUVIS._load_data(filepath, label, 'QUBE')
+            array = CassiniUVIS._load_data(filepath, bands * lines * samples)
 
             # Re-shape into something sensible
             # Note that the axis order in the label is first-index-fastest
@@ -491,13 +675,6 @@ class CassiniUVIS(oops.Host):
         band0 = info['UL_CORNER_BAND']
         band1 = info['LR_CORNER_BAND']
         band_bin = info['BAND_BIN']
-
-        # Check the outer periphery of the data array in DEBUG mode
-        if _DEBUG and array is not None:
-            assert np.all(array[:min(line0),    ...] == _ARRAY_NULL)
-            assert np.all(array[ max(line1)+1:, ...] == _ARRAY_NULL)
-            assert np.all(array[..., :min(band0)   ] == _ARRAY_NULL)
-            assert np.all(array[...,  max(band1)+1:] == _ARRAY_NULL)
 
         # One window
         if isinstance(line0, numbers.Integral):
@@ -532,7 +709,7 @@ class CassiniUVIS(oops.Host):
         one-line qube was binned along the slit on board, so its FOV is the full slit.
 
         Parameters:
-            filepath (FCPath): The full path to the PDS label.
+            filepath (str | FCPath): The data file, which is read for the array.
             label (dict): The PDS label as a dictionary.
             array (numpy.ndarray | None): The full data array, or None if the data are not
                 loaded.
@@ -611,26 +788,19 @@ class CassiniUVIS(oops.Host):
             shape = (dline_binned,) + shape[1:]
 
             if array is not None:
-                if _DEBUG:
-                    assert np.all(array[dline_binned:, ...] == _ARRAY_NULL)
                 array = array[:dline_binned]
 
         # Bin the bands
         if rebin and band_bin > 1:
-            if _DEBUG:
-                assert dband % band_bin == 0    # seen to fail occasionally
-
             dband_binned = dband // band_bin
             shape = shape[:-1] + (dband_binned,)
 
             if array is not None:
-                if _DEBUG:
-                    assert np.all(array[..., dband_binned:] == _ARRAY_NULL)
                 array = array[..., :dband_binned]
 
         # Define the Observation parameters
         params = CassiniUVIS._default_params(label, cadence, fov, frame_name)
-        oops.Host._apply_overrides(params, filepath, **overrides)
+        oops.Host._apply_overrides(params, **overrides)
 
         # Construct the Observation
         if lines == 1:
@@ -641,14 +811,11 @@ class CassiniUVIS(oops.Host):
         if array is not None:
             obs.insert_subfield('data', array)
 
-        obs.insert_subfield('dict', label)
         obs.insert_subfield('host', 'Cassini')
         obs.insert_subfield('instrument', 'UVIS')
         obs.insert_subfield('detector', detector)
         obs.insert_subfield('sampling', resolution)
         obs.insert_subfield('product_type', 'QUBE')
-        obs.insert_subfield('label_target', label['TARGET_NAME'])
-        obs.insert_subfield('observation_id', label['OBSERVATION_ID'])
 
         obs.insert_subfield('line_window', (line0, line1))
         obs.insert_subfield('line_bin', line_bin)
@@ -659,7 +826,7 @@ class CassiniUVIS(oops.Host):
         kernels = _Cassini.used_kernels(obs.time, 'uvis', ck=(overrides['frame'] is None),
                                         return_all_planets=False)
         obs.insert_subfield('spice_kernels', kernels)
-        obs.insert_subfield('spice_to_frame', _CMATRIX_ROTATION)
+        obs.insert_subfield('spice_to_frame', oops.Matrix3.IDENTITY)
         obs.insert_subfield('spice_frame_name', frame_name)
         obs.insert_subfield('spice_frame_id', _FRAME_IDS[frame_name])
 
@@ -672,7 +839,7 @@ class CassiniUVIS(oops.Host):
         """The observation object given that it is a TIME_SERIES.
 
         Parameters:
-            filepath (FCPath): The full path to the PDS label.
+            filepath (str | FCPath): The data file, which is read for the array.
             label (dict): The PDS label as a dictionary.
             astrometry (bool): False to include the data array.
             overrides (dict): The standard override options of :meth:`from_file`.
@@ -712,7 +879,7 @@ class CassiniUVIS(oops.Host):
         # Define the Observation parameters
         fov = CassiniUVIS._FOVS[(detector, '', 1)]
         params = CassiniUVIS._default_params(label, cadence, fov, frame_name)
-        oops.Host._apply_overrides(params, filepath, **overrides)
+        oops.Host._apply_overrides(params, **overrides)
 
         # Construct the Observation
         obs = oops.observation.Pixel(('t',), **params)
@@ -723,16 +890,13 @@ class CassiniUVIS(oops.Host):
             if column['DATA_TYPE'] != 'MSB_UNSIGNED_INTEGER' or column['BYTES'] != 2:
                 raise HostFormatError(f'non-standard data type in TIME_SERIES: '
                                       f'{filepath}')
-            array = CassiniUVIS._load_data(filepath, label, 'TIME_SERIES')
+            array = CassiniUVIS._load_data(filepath, samples)
             obs.insert_subfield('data', array)
 
-        obs.insert_subfield('dict', label)
         obs.insert_subfield('host', 'Cassini')
         obs.insert_subfield('instrument', 'UVIS')
         obs.insert_subfield('detector', detector)
         obs.insert_subfield('product_type', 'TIME_SERIES')
-        obs.insert_subfield('label_target', label['TARGET_NAME'])
-        obs.insert_subfield('observation_id', label['OBSERVATION_ID'])
 
         obs.insert_subfield('line_window', None)
         obs.insert_subfield('line_bin', None)
@@ -743,7 +907,7 @@ class CassiniUVIS(oops.Host):
         kernels = _Cassini.used_kernels(obs.time, 'uvis', ck=(overrides['frame'] is None),
                                         return_all_planets=False)
         obs.insert_subfield('spice_kernels', kernels)
-        obs.insert_subfield('spice_to_frame', _CMATRIX_ROTATION)
+        obs.insert_subfield('spice_to_frame', oops.Matrix3.IDENTITY)
         obs.insert_subfield('spice_frame_name', frame_name)
         obs.insert_subfield('spice_frame_id', _FRAME_IDS[frame_name])
 
@@ -756,7 +920,7 @@ class CassiniUVIS(oops.Host):
         """The observation object given that it is a SPECTRUM.
 
         Parameters:
-            filepath (FCPath): The full path to the PDS label.
+            filepath (str | FCPath): The data file, which is read for the array.
             label (dict): The PDS label as a dictionary.
             astrometry (bool): False to include the data array.
             overrides (dict): The standard override options of :meth:`from_file`.
@@ -808,7 +972,7 @@ class CassiniUVIS(oops.Host):
 
         # Define the observation
         params = CassiniUVIS._default_params(label, cadence, fov, frame_name)
-        oops.Host._apply_overrides(params, filepath, **overrides)
+        oops.Host._apply_overrides(params, **overrides)
         obs = oops.observation.Pixel(('b',), **params)
 
         # Load the data array if necessary
@@ -816,16 +980,13 @@ class CassiniUVIS(oops.Host):
             column = info['SPECTRUM']
             if column['DATA_TYPE'] != 'MSB_UNSIGNED_INTEGER' or column['BYTES'] != 2:
                 raise HostFormatError(f'non-standard data type in SPECTRUM: {filepath}')
-            array = CassiniUVIS._load_data(filepath, label, 'SPECTRUM')
+            array = CassiniUVIS._load_data(filepath, bands)
             obs.insert_subfield('data', array)
 
-        obs.insert_subfield('dict', label)
         obs.insert_subfield('host', 'Cassini')
         obs.insert_subfield('instrument', 'UVIS')
         obs.insert_subfield('detector', detector)
         obs.insert_subfield('product_type', 'SPECTRUM')
-        obs.insert_subfield('label_target', label['TARGET_NAME'])
-        obs.insert_subfield('observation_id', label['OBSERVATION_ID'])
         obs.insert_subfield('sampling', resolution)
         obs.insert_subfield('line_window', (line0, line1))
         obs.insert_subfield('line_bin', line_bin)
@@ -836,7 +997,7 @@ class CassiniUVIS(oops.Host):
         kernels = _Cassini.used_kernels(obs.time, 'uvis', ck=(overrides['frame'] is None),
                                         return_all_planets=False)
         obs.insert_subfield('spice_kernels', kernels)
-        obs.insert_subfield('spice_to_frame', _CMATRIX_ROTATION)
+        obs.insert_subfield('spice_to_frame', oops.Matrix3.IDENTITY)
         obs.insert_subfield('spice_frame_name', frame_name)
         obs.insert_subfield('spice_frame_id', _FRAME_IDS[frame_name])
 
@@ -857,7 +1018,7 @@ class CassiniUVIS(oops.Host):
         Returns:
             dict: The inputs "cadence", "fov", "path", "frame", "target", "lightsource"
             and "calibrations", with the target derived from TARGET_NAME in `label` and
-            the Sun as the light source.
+            the light source the star that OBSERVATION_ID names, if any, or the Sun.
         """
 
         target = _TARGET_NAME_REPAIRS.get(label['TARGET_NAME'], label['TARGET_NAME'])
@@ -874,33 +1035,45 @@ class CassiniUVIS(oops.Host):
         }
 
     @staticmethod
-    def _load_data(filepath, label, key):
+    def _load_data(filepath, count):
         """The contents of a UVIS data file as a NumPy array.
 
-        If the data file named in the label does not exist, the same name in lower case
-        is tried.
-
         Parameters:
-            filepath (FCPath): Path to the label file.
-            label (dict[str, Any]): The PDS3 label content.
-            key (str): The label key identifying the data file name, one of "QUBE",
-                "TIME_SERIES", or "SPECTRUM".
+            filepath (FCPath): The data file.
+            count (int): The number of values that the label gives the file.
 
         Returns:
             numpy.ndarray: The values read from the file, as MSB 2-byte unsigned
             integers; the caller checks that the label describes the data that way.
+
+        Raises:
+            HostFormatError: If the file does not hold `count` values, so that the array
+                would not be the one that the label describes.
         """
 
-        basename = label['^' + key]
-        data_filepath = FCPath(filepath).with_name(basename)
+        array = np.fromfile(filepath.retrieve(), sep='', dtype='>u2')
+        if array.size != count:
+            raise HostFormatError(f'{filepath} holds {array.size} values but its label '
+                                  f'gives {count}')
+        return array
 
-        try:
-            local_path = data_filepath.retrieve()
-        except FileNotFoundError:
-            data_filepath = data_filepath.with_name(basename.lower())
-            local_path = data_filepath.retrieve()
+    @classmethod
+    def _correct_label_text(cls, text, filepath):
+        """The text of a PDS3 label of a UVIS product, with its known defect corrected.
 
-        return np.fromfile(local_path, sep='', dtype='>u2')
+        A comma after a number at the end of a line, as in two labels of the archive,
+        which the "strict" parser refuses, is deleted. A label without this defect is
+        returned unchanged.
+
+        Parameters:
+            text (str): The text of the label, with <LF> line terminators.
+            filepath (FCPath): The path to the label.
+
+        Returns:
+            str: The corrected text.
+        """
+
+        return re.sub(*_TRAILING_COMMA, text)
 
     _OBS_CODE_CLEANUP = re.compile(r'(?:UR|)(.*?)(?:OCC|TI|V1|RDI|TK[ABC]|)$')
 
@@ -909,15 +1082,16 @@ class CassiniUVIS(oops.Host):
         """The StarSource from a Cassini Observation ID; None otherwise.
 
         If the star is identified by a different name in the OBSERVATION ID, add this as
-        an `alt_name`.
+        an `alt_name`. The product labels of the archive give OBSERVATION_ID as a
+        number, such as 888, which names no star.
         """
+
+        if not isinstance(obs_id, str):
+            return None
 
         # Extract the code, strip "UR", "OCC", etc.
         obs_code = _cassini_obs_id_code(obs_id)
-        match = CassiniUVIS._OBS_CODE_CLEANUP.match(obs_code)
-        if not match:
-            return None
-        obs_code = match.group(1)
+        obs_code = CassiniUVIS._OBS_CODE_CLEANUP.match(obs_code).group(1)
 
         # Apply repairs for known issues
         repaired = _OBS_CODE_REPAIRS.get(obs_code, obs_code)
@@ -953,8 +1127,12 @@ class CassiniUVIS(oops.Host):
             bool: True if `label` describes Cassini UVIS data.
         """
 
-        return (label.get('INSTRUMENT_HOST_NAME', '').startswith('CASSINI')
-                and label.get('INSTRUMENT_ID', '').startswith('UVIS'))
+        # Every registered host sees every label, and another mission's label may give a
+        # set of names
+        host = label.get('INSTRUMENT_HOST_NAME', '')
+        instrument = label.get('INSTRUMENT_ID', '')
+        return (isinstance(host, str) and host.startswith('CASSINI')
+                and isinstance(instrument, str) and instrument.startswith('UVIS'))
 
     @staticmethod
     def _detect_in_index(label):
@@ -987,7 +1165,11 @@ class CassiniUVIS(oops.Host):
             "CO-S-UVIS-2-CUBE-V1.2"; False otherwise.
         """
 
-        return bool(_UVIS_DATA_SET_ID.match(row_dict.get('DATA_SET_ID', '')))
+        # Every host that the index label cannot identify sees the first row, and another
+        # mission's row, or rows that a caller gives, may hold values that are not strings
+        data_set_id = row_dict.get('DATA_SET_ID', '')
+        return (isinstance(data_set_id, str)
+                and _UVIS_DATA_SET_ID.match(data_set_id) is not None)
 
     ######################################################################################
     # Initialization
@@ -1006,11 +1188,18 @@ class CassiniUVIS(oops.Host):
             ck (str, optional): The set of C kernels to load, 'reconstructed' or
                 'predicted' (case-insensitive); 'none' to load no C kernels automatically,
                 leaving their handling to the caller. 'reconstructed' also loads the
-                reconstructed C kernels of the Jupiter flyby.
-            planets (list, optional): A list of planets to pass to
-                :meth:`~oops.Body.define_solar_system`. None or 0 means all.
-            asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore.
+                reconstructed C kernels of the Jupiter flyby and the cruise C kernels,
+                which the reconstructed kernels take precedence over where both cover a
+                time.
+            planets (int | list[int], optional): The planets to
+                define, as for :meth:`~oops.Body.define_solar_system`. None or 0 means
+                all. Saturn (6) is always defined, because the spacecraft path is defined
+                from Saturn's, so a number or a list without 6, an empty list included,
+                gets 6 added; the list given is not changed.
+            asof (str, optional): Only use SPICE kernels released on or before
+                this date; None to ignore. A kind of kernel of which none was
+                released by the date is selected as without a date. The date also
+                chooses the instrument kernel that the fields of view come from.
             spk (str, optional): The set of SP kernels to load, 'reconstructed' or
                 'predicted' (case-insensitive); 'none' to load no SP kernels
                 automatically, leaving their handling to the caller.
@@ -1033,7 +1222,8 @@ class CassiniUVIS(oops.Host):
         _Cassini.load_instruments(asof=asof)
 
         # Load the instrument kernel
-        CassiniUVIS._INSTRUMENT_KERNEL = _Cassini.spice_instrument_kernel('UVIS')[0]
+        CassiniUVIS._INSTRUMENT_KERNEL = _Cassini.spice_instrument_kernel(
+            'UVIS', asof=asof)[0]
 
         # The instrument kernel keys each detector by its instrument code, not its name
         ins = CassiniUVIS._INSTRUMENT_KERNEL['INS']

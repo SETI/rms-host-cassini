@@ -39,7 +39,7 @@ python -m flake8 --select=E12,E13 src tests
 MYPYPATH=src python -m mypy tests
 
 # Tests (pytest, in parallel; the script's -w option sets the worker count)
-python -m pytest -q -n auto --dist loadscope tests
+python -m pytest -q -n 4 --dist loadfile tests
 
 # Packaging metadata (pyroma)
 python -m pyroma .
@@ -87,7 +87,7 @@ Options:
 - `-m, --markdown`: Only the text checks; `--codespell` or `--pymarkdown` for one of them.
 - `-s, --sequential`: Run the groups one after another (easier to read output).
 - `-p, --parallel`: Run the groups in parallel (the default).
-- `-w, --pytest-workers N`: Pytest workers: `auto` (the default), `1` (serial), or a number.
+- `-w, --pytest-workers N`: Pytest workers: `4` (the default), `auto`, `1` (serial), or a number.
 - `-h, --help`: Show usage.
 
 Set `VENV` or `VENV_PATH` to point to the virtual environment if it is not at `./venv`.

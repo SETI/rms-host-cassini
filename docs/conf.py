@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 
 # Configuration file for the Sphinx documentation builder.
 
@@ -17,12 +16,13 @@ sys.path.insert(0, os.path.abspath('../src'))
 # Verify the source path exists
 if not os.path.exists(os.path.abspath('../src')):
     import warnings
-    warnings.warn("Source directory '../src' not found. API documentation may be incomplete.")
+    warnings.warn("Source directory '../src' not found. API documentation may be "
+                  "incomplete.", stacklevel=2)
 
 # -- Project information -----------------------------------------------------
 
 project = 'rms-host-cassini'
-copyright = f'{datetime.date.today().year}, SETI Institute'
+copyright = f'{datetime.date.today().year}, SETI Institute'  # noqa: A001
 author = 'SETI Institute'
 
 # The full version, including alpha/beta/rc tags. setuptools_scm derives it from git when
@@ -126,8 +126,10 @@ nitpick_ignore_regex = [
     # Napoleon splits a type such as "(bool, optional)" on the comma and looks up each
     # piece, so the trailing "optional" of every optional parameter arrives here.
     (r'py:class', r'optional'),
-    # ObsArray is a type alias in oops.host.host_ for an object array of Observations.
-    # oops does not document it, so no inventory has an entry to link to.
+    # ObsArray, the type alias of oops.host for an object array of Observations, is in
+    # the return type of CassiniUVIS.from_index. A type in a docstring is looked up as a
+    # class, but oops documents the alias as data, so its inventory has no class entry
+    # for it, under this name or as oops.host.ObsArray.
     (r'py:class', r'ObsArray'),
 ]
 

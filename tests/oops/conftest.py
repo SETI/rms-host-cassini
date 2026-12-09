@@ -6,8 +6,48 @@
 Every spicedb function the package calls is replaced by :class:`FakeSpiceDB`, and the few
 oops and cspyce calls that would read SPICE kernels directly are replaced by
 kernel-free equivalents. Everything else, including oops itself, runs for real.
+
+The files in ``test_files`` are copies of archive files, each named for its original with
+"_edited" added, and each label's pointers name the edited files:
+
+- W1882017443_1_edited.LBL and .IMG, cut down from COISS_2116/data/
+  1881962678_1882020437/W1882017443_1, a raw WAC SUM4 image whose index row gives both
+  clock counts short: the image keeps the first 32 of its 256 lines, with NL and N2 of
+  its VICAR label changed to 32, and the PDS3 label gives 32 for LINES and for the ROWS
+  of its LINE_PREFIX_TABLE, and 43 for FILE_RECORDS in place of 267.
+- W1882017443_1_CALIB_edited.LBL and .IMG, the calibrated product of the same image,
+  data/1881962678_1882020437/W1882017443_1_CALIB of the calibrated COISS_2116, cut down
+  the same way, with FILE_RECORDS 33 in place of 257.
+- N1294639426_1_edited.LBL and .IMG, cut down from COISS_1001/data/
+  1294561143_1295221348/N1294639426_1, one of the early cruise images, whose VICAR
+  header uses the older keywords, cut down the same way, with FILE_RECORDS 36 in place
+  of 260.
+- COISS_2116_index_edited.lbl and .tab, the metadata index of COISS_2116 cut to six of
+  its rows, 0, 26, 338, 953, 1009 and 1517: a ring observation, a short start count, the
+  row of W1882017443_1, a target of "SKY", a disabled shutter and a target of "UNK". No
+  ISS index has a supplement.
+- FUV2017_001_03_49_edited.LBL and .DAT, from COUVIS_0058/DATA/D2017_001/
+  FUV2017_001_03_49, a UVIS QUBE of 64 lines and one sample, and
+  HDAC2017_001_01_32_edited.LBL and .DAT, an HDAC time series from the same directory;
+  only their labels' pointers are changed.
+- COUVIS_0058_index_edited.lbl and .tab, the first six rows of that metadata index, and
+  COUVIS_0058_supplemental_index_edited.lbl and .tab, the six rows of its supplement for
+  the same products, rows 0, 2, 4, 5, 6 and 7, in the supplement's order, which is not
+  the index's.
+- v1880282410_1_edited.lbl and .qub, from COVIMS_0093/DATA/2017213T105815_2017213T115544/
+  v1880282410_1, a VIMS cube of 10 x 4 pixels with both channels on; only the label's
+  pointers are changed. v1880282514_1_001_edited.lbl is the label of a 4 x 4 cube from
+  the same directory, a segment of an unpacked cube, with its pointers changed and
+  without its cube.
+- COVIMS_0093_index_edited.lbl and .tab and COVIMS_0093_supplemental_index_edited.lbl
+  and .tab, rows 57, 423 and 1504 to 1509 of that metadata index and its supplement: an
+  occultation, a line, and six images, whose supplement rows are in another order than
+  the index rows.
+
+Each index label's ROWS and FILE_RECORDS are changed to match its rows.
 """
 
+import pathlib
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -24,6 +64,8 @@ from host_cassini.oops.iss      import CassiniISS
 from host_cassini.oops.uvis     import CassiniUVIS
 from host_cassini.oops.vims     import CassiniVIMS
 
+TEST_FILES = pathlib.Path(__file__).parents[2] / 'test_files'
+
 # Nominal Cassini ISS camera geometry: 1024x1024 pixels; NAC 0.35 deg and WAC 3.5 deg
 # square fields of view.
 NAC_HALF_FOV_DEG = 0.175
@@ -31,7 +73,7 @@ WAC_HALF_FOV_DEG = 1.75
 PIXELS = 1024
 
 
-_ISO_TIME = re.compile(r'\d{4}-\d{2}-\d{2}T[\d:.]+')
+_ISO_TIME = re.compile(r'\d{4}-(?:\d{3}|\d{2}-\d{2})T[\d:.]+Z?')
 
 
 def pds3_value(value: Any) -> str:
@@ -48,6 +90,57 @@ def pds3_lines(keywords: dict[str, Any], indent: str = '') -> list[str]:
     """PDS3 label lines assigning each keyword its formatted value."""
 
     return [f'{indent}{key} = {pds3_value(value)}' for (key, value) in keywords.items()]
+
+
+def write_table(directory: pathlib.Path, stem: str,
+                columns: dict[str, list[Any]]) -> pathlib.Path:
+    """Write an ASCII table and its detached PDS3 label; return the label's path.
+
+    Parameters:
+        directory: The directory to write into.
+        stem: The file name of the table and label, without the extension.
+        columns: The values of each column, by name: str values make a CHARACTER
+            column, int an ASCII_INTEGER column, and float an ASCII_REAL column.
+    """
+
+    formats = {str: ('CHARACTER', '{!s}'), int: ('ASCII_INTEGER', '{:d}'),
+               float: ('ASCII_REAL', '{:.4f}')}
+    names = list(columns)
+    texts = {name: [formats[type(value)][1].format(value) for value in columns[name]]
+             for name in names}
+    widths = [max(len(text) for text in texts[name]) for name in names]
+    nrows = len(columns[names[0]])
+    row_bytes = sum(widths) + len(widths) - 1 + 2
+    lines = [','.join(texts[name][i].ljust(width)
+                      for (name, width) in zip(names, widths, strict=True)) + '\r\n'
+             for i in range(nrows)]
+    (directory / f'{stem}.tab').write_text(''.join(lines), newline='')
+
+    label = ['PDS_VERSION_ID = PDS3', 'RECORD_TYPE = FIXED_LENGTH',
+             f'RECORD_BYTES = {row_bytes}', f'FILE_RECORDS = {nrows}',
+             f'^INDEX_TABLE = "{stem}.tab"', 'OBJECT = INDEX_TABLE',
+             '  INTERCHANGE_FORMAT = ASCII', f'  ROWS = {nrows}',
+             f'  ROW_BYTES = {row_bytes}', f'  COLUMNS = {len(names)}']
+    start = 1
+    for (name, width) in zip(names, widths, strict=True):
+        label += ['  OBJECT = COLUMN', f'    NAME = {name}',
+                  f'    DATA_TYPE = {formats[type(columns[name][0])][0]}',
+                  f'    START_BYTE = {start}', f'    BYTES = {width}',
+                  '  END_OBJECT = COLUMN']
+        start += width + 1
+    label += ['END_OBJECT = INDEX_TABLE', 'END', '']
+    path = directory / f'{stem}.lbl'
+    path.write_text('\r\n'.join(label), newline='')
+    return path
+
+
+def approx_time(value: Any) -> Any:
+    """pytest.approx for times in seconds TDB: within a microsecond, whatever their size.
+
+    The default relative tolerance of pytest.approx allows minutes at mission epochs.
+    """
+
+    return pytest.approx(value, rel=0., abs=1.e-6)
 
 
 def iso_from_tdb(tdb: float) -> str:
@@ -149,10 +242,6 @@ class FakeSpiceDB:
         self._record('select_inst', *args, **kwargs)
         return self.inst_kernels
 
-    def furnish_ck(self, *args: Any, **kwargs: Any) -> list[str]:
-        self._record('furnish_ck', *args, **kwargs)
-        return []
-
     def furnish_inst(self, *args: Any, **kwargs: Any) -> list[str]:
         self._record('furnish_inst', *args, **kwargs)
         return []
@@ -175,8 +264,8 @@ class FakeSpiceDB:
 
 
 _SPICEDB_FUNCTIONS = ('open_db', 'close_db', 'select_spk', 'select_ck', 'select_inst',
-                      'furnish_ck', 'furnish_inst', 'furnish_kernels', 'as_dict',
-                      'as_names', 'used_basenames')
+                      'furnish_inst', 'furnish_kernels', 'as_dict', 'as_names',
+                      'used_basenames')
 
 
 @dataclass
@@ -242,8 +331,13 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
     def scs2e(code: int, sclk: str) -> float:
         return float(sclk)
 
+    # The inverse of scs2e, spelled as cspyce spells a count, partition first
+    def sce2s(code: int, et: float) -> str:
+        return f'1/{et:.3f}'
+
     monkeypatch.setattr(cspyce, 'str2et', julian.tdb_from_iso)
     monkeypatch.setattr(cspyce, 'scs2e', scs2e)
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
     monkeypatch.setattr(cspyce, 'furnsh', furnsh)
     monkeypatch.setattr(oops.spice, 'load_leap_seconds', load_leap_seconds)
     monkeypatch.setattr(Body, 'define_solar_system', staticmethod(define_solar_system))

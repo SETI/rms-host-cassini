@@ -2,10 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-`rms-host-cassini` is the Cassini host plug-in for `oops` (rms-oops). It is a port of
-`rms-oops/src/hosts/cassini/` to the newer `oops.Host` / `oops.host` API, part of splitting
-the mission hosts out of rms-oops (see the sibling `rms-host-galileo`). ISS, VIMS and UVIS
-are ported, each with both `from_file()` and `from_index()`.
+`rms-host-cassini` is the Cassini host plug-in for `oops` (rms-oops). It implements the
+`oops.Host` / `oops.host` API for the Cassini instruments, as one of the mission hosts
+that live outside rms-oops (see the sibling `rms-host-galileo`). ISS, VIMS and UVIS each
+have both `from_file()` and `from_index()`.
 
 ## Standards
 
@@ -28,9 +28,9 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   (`-W -n`), codespell and PyMarkdown. `ruff format` is disabled.
   `.github/workflows/run-tests.yml` runs the same set. `scripts/setup-venv.sh` builds the
   `venv/` that the scripts expect; set `VENV` to use another.
-- The `oops.Host` API first appears in rms-oops 0.4.0, the minimum version in
-  `pyproject.toml`. The `ObsArray` entry in `nitpick_ignore_regex` in `docs/conf.py`
-  stays: oops never documents that type alias.
+- The `ObsArray` entry in `nitpick_ignore_regex` in `docs/conf.py` stays: the return type
+  of `CassiniUVIS.from_index` names the alias, and oops documents it as data, so Sphinx,
+  which looks up a docstring type as a class, finds no target for it.
 - The type information is published in two stubs: `host_cassini/__init__.pyi` declares
   the three hosts in full, and `host_cassini/oops/__init__.pyi` re-exports them. `stubtest`
   checks them against the runtime in the check script and in CI, so adding, renaming or
@@ -38,18 +38,17 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   The `[tool.mypy] exclude`, the override list in `pyproject.toml` and
   `.stubtest-allowlist` keep it off the stub-less modules. Each `type: ignore[override]`
   marks a real mismatch with `oops.Host`: every `from_file` names its first parameter
-  `fileinfo`, every `from_index` returns a list narrower than the base class's, and
-  CassiniUVIS's `select` accepts no channel name.
+  `fileinfo`, and every `from_index` returns an iterator narrower than the base class's.
 - `docs/conf.py` resolves the short class names in docstrings (`FCPath`, `Observation`,
   ...) through intersphinx with `_SHORT_NAMES`. Add a name there when a nitpicky build
   reports a class from another RMS package.
-- Coverage must stay at or above 65% (`fail_under` in `pyproject.toml`, and the project and
-  patch targets in `codecov.yml`); it is at 87%, held down by `vims.py` at 71%. The ubuntu /
+- Coverage must stay at 100%, line and branch (`fail_under` in `pyproject.toml`, and the
+  project and patch targets in `codecov.yml`). The ubuntu /
   Python 3.13 CI job uploads to Codecov and fails if the upload fails. The upload
   authenticates through GitHub OIDC (`use_oidc`), so it needs no `CODECOV_TOKEN` secret.
 - Tests never touch SPICE kernels or spicedb. `tests/oops/conftest.py` replaces them with
   fakes for every test, and gives each test its own copy of the oops path, frame and body
-  registries, so new tests get this automatically. A test that tracks a target with
+  registries, so every test gets this automatically. A test that tracks a target with
   `tracker` needs a registered body; the `saturn_path` fixture provides SATURN.
 
 ## Architecture gotchas
@@ -62,10 +61,29 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
 - The hosts apply the standard overrides through `oops.Host._apply_overrides()` and `select`
   through `oops.Host._apply_select()`. `_apply_select()` needs a tuple, so UVIS wraps a
   single observation in one first. What the instruments share lives in `oops/_cassini.py`:
-  `_CMATRIX_ROTATION`, `_pds3_options_with_defaults()`, and the OBSERVATION_ID helpers
-  `_cassini_obs_id_code()` and `_fix_cassini_ring_target()`. Keep them out of
+  `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers `_cassini_obs_id_code()`
+  and `_fix_cassini_ring_target()`, `_file_errors()`, the null handling of
+  `_without_nulls()`, the clock conversions, and `_label_dict()`, which gives a label's
+  dates and times as the text that the label writes. Keep them out of
   `oops/__init__.py`, which the instrument modules can't import from without a circular
   import.
+- Times are given as the text that the label, the VICAR header or the index table
+  writes, never as a `datetime`. A product label is read with `sources=True` for that
+  text, and `_label_dict()` drops the `_source` entries unless the caller asked for them.
+  The one change to an index row is the padding of the short ISS clock counts. The
+  observation itself is built from the full-precision time that julian parses from that
+  text.
+- The `spice_to_frame` subfield is the rotation from the SPICE frame to the observation
+  frame, which `Observation.get_spice_cmatrix()` and `set_spice_cmatrix()` apply. It is
+  `_CMATRIX_ROTATION` in `iss.py` for ISS, whose camera frames are Cmatrix frames that
+  flip the SPICE frames, and `oops.Matrix3.IDENTITY` for UVIS and VIMS, whose frames are
+  the SPICE frames registered as they are.
+- Every PDS3 product label is parsed with the "strict" method, after the host's
+  `_correct_label_text()`, which corrects each defect that strict refuses in the current
+  archive; there is no second try with another method. Index and supplement labels are
+  read as written. Each `from_file` reads and interprets its files inside
+  `_file_errors()`, which turns a failure into a host error naming the file; index rows
+  get no such checks.
 - Each host's public `initialize()` chooses the kernels. It is optional: `from_file()` and
   `from_index()` call it with the defaults, and after the first call later calls are
   ignored until `_reset()`.
@@ -81,10 +99,14 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
 - `_Cassini` in `host_cassini/oops/_cassini.py` is never instantiated; all its state
   lives in class attributes. CK and SPK kernels load lazily by "month": the 1997-10-01 to
   2017-10-01 mission is split into 240 equal periods, each padded by `SLOP`. Before `TOUR`
-  the Jupiter system is used, after it the Saturn system.
+  the Jupiter system is used, after it the Saturn system. Whatever order the months load
+  in, the furnished kernels of each kind keep the order of the full list kept in
+  `CK_KERNELS` or `SPK_KERNELS`, the later taking precedence. With reconstructed
+  pointing that list is `CAS-CK-CRUISE`, then `CAS-CK-RECONSTRUCTED`, then `CAS-CK-JUP`.
 - Running anything needs a SPICE kernel database through `spicedb` (`SPICE_PATH`, or
   `$OOPS_RESOURCES/SPICE`, plus `SPICE_SQLITE_DB_NAME`). It must contain the kernel sets
-  `CAS-SPK-*`, `CAS-CK-*` and `CAS-CK-GAPFILL`. `spicedb` currently ships inside rms-oops.
+  `CAS-SPK-*`, `CAS-CK-*`, `CAS-CK-CRUISE` and `CAS-CK-GAPFILL`. `spicedb` currently ships
+  inside rms-oops.
 
 ## Repo etiquette
 

@@ -15,7 +15,8 @@ The detectors and support methods that a Host subclass overrides or calls, such 
 """
 
 import pathlib
-from typing import Any
+from collections.abc import Iterable, Iterator, Sequence
+from typing import Any, overload
 
 from filecache import FCPath
 from pdsparser import Pds3Label
@@ -33,50 +34,99 @@ from oops.path import Path
 
 __all__ = ['CassiniISS', 'CassiniUVIS', 'CassiniVIMS']
 
+_Select = int | slice | str | tuple[int | slice | str, ...]
+
 class CassiniISS(Host):
     # The runtime names the first parameter `fileinfo`, where Host names it `filepath`.
+    @overload  # type: ignore[override]
     @staticmethod
-    def from_file(  # type: ignore[override]
+    def from_file(
         fileinfo: str | pathlib.Path | FCPath | Pds3Label | VicarLabel
         | VicarImage, *,
         fast_distortion: bool | None = True, return_all_planets: bool = False,
-        pds3_options: dict[str, Any] | None = None, astrometry: bool = False,
+        pds3_options: dict[str, Any] | None = None,
+        select: None = None,
+        astrometry: bool = False,
         target: str | Body | None = None, lightsource: LightSource | None = None,
         path: str | Path | None = None, frame: str | Frame | None = None,
         cadence: Cadence | None = None, fov: FOV | None = None,
         calibrations: Calibration | list[Calibration] | None = None,
         timeshift: tuple[float, str] | None = None,
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
-        parallel: Observation | None = None, **kwargs: Any) -> Snapshot: ...
-    # Every row is one Snapshot, so the list is typed more narrowly than Host's, which a
-    # list's invariance does not allow.
+        parallel: Observation | None = None) -> Snapshot: ...
+    @overload
     @staticmethod
-    def from_index(  # type: ignore[override]
-        filepath: str | pathlib.Path | FCPath, *,
-        row_dicts: list[dict[str, Any]] | None = None,
+    def from_file(
+        fileinfo: str | pathlib.Path | FCPath | Pds3Label | VicarLabel
+        | VicarImage, *,
+        fast_distortion: bool | None = True, return_all_planets: bool = False,
         pds3_options: dict[str, Any] | None = None,
-        filter: dict[str, Any] | None = None, fast_distortion: bool | None = True,
-        return_all_planets: bool = False, target: str | Body | None = None,
+        select: _Select,
+        astrometry: bool = False,
+        target: str | Body | None = None, lightsource: LightSource | None = None,
+        path: str | Path | None = None, frame: str | Frame | None = None,
+        cadence: Cadence | None = None, fov: FOV | None = None,
+        calibrations: Calibration | list[Calibration] | None = None,
+        timeshift: tuple[float, str] | None = None,
+        navigation: tuple[float, ...] | None = None, tracker: str | None = None,
+        parallel: Observation | None = None) -> Snapshot | tuple[Snapshot, ...]: ...
+    # Each row gives one Snapshot, or what select chooses, so the iterator is typed more
+    # narrowly than Host's.
+    @overload  # type: ignore[override]
+    @staticmethod
+    def from_index(
+        filepath: str | pathlib.Path | FCPath, *,
+        supplement: str | pathlib.Path | FCPath | object | None = ...,
+        label: Pds3Label | None = None,
+        row_dicts: Iterable[dict[str, Any]] | None = None,
+        fast_distortion: bool | None = True,
+        return_all_planets: bool = False,
+        pds3_options: dict[str, Any] | None = None,
+        filter: dict[str, Any] | None = None,
+        select: None = None,
+        target: str | Body | None = None,
         lightsource: LightSource | None = None, path: str | Path | None = None,
         frame: str | Frame | None = None, cadence: Cadence | None = None,
         fov: FOV | None = None,
         calibrations: Calibration | list[Calibration] | None = None,
         timeshift: tuple[float, str] | None = None,
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
-        parallel: Observation | None = None, **kwargs: Any) -> list[Snapshot]: ...
+        parallel: Observation | None = None
+        ) -> Iterator[Snapshot]: ...
+    @overload
     @staticmethod
-    def initialize(*, ck: str = 'reconstructed', planets: list[Any] | None = None,
+    def from_index(
+        filepath: str | pathlib.Path | FCPath, *,
+        supplement: str | pathlib.Path | FCPath | object | None = ...,
+        label: Pds3Label | None = None,
+        row_dicts: Iterable[dict[str, Any]] | None = None,
+        fast_distortion: bool | None = True,
+        return_all_planets: bool = False,
+        pds3_options: dict[str, Any] | None = None,
+        filter: dict[str, Any] | None = None,
+        select: _Select,
+        target: str | Body | None = None,
+        lightsource: LightSource | None = None, path: str | Path | None = None,
+        frame: str | Frame | None = None, cadence: Cadence | None = None,
+        fov: FOV | None = None,
+        calibrations: Calibration | list[Calibration] | None = None,
+        timeshift: tuple[float, str] | None = None,
+        navigation: tuple[float, ...] | None = None, tracker: str | None = None,
+        parallel: Observation | None = None
+        ) -> Iterator[Snapshot | tuple[Snapshot, ...]]: ...
+    @staticmethod
+    def initialize(*, ck: str = 'reconstructed',
+        planets: int | Sequence[int] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 
 class CassiniUVIS(Host):
-    # The runtime names the first parameter `fileinfo`, where Host names it `filepath`,
-    # and `select` accepts no channel name, because UVIS has none.
+    # The runtime names the first parameter `fileinfo`, where Host names it `filepath`.
     @staticmethod
     def from_file(  # type: ignore[override]
         fileinfo: str | pathlib.Path | FCPath | Pds3Label, *,
         enclose: bool = False, pds3_options: dict[str, Any] | None = None,
-        select: int | slice | tuple[int | slice, ...] | None = None,
+        select: _Select | None = None,
         astrometry: bool = False, target: str | Body | None = None,
         lightsource: LightSource | None = None, path: str | Path | None = None,
         frame: str | Frame | None = None, cadence: Cadence | None = None,
@@ -84,28 +134,27 @@ class CassiniUVIS(Host):
         calibrations: Calibration | list[Calibration] | None = None,
         timeshift: tuple[float, str] | None = None,
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
-        parallel: Observation | None = None,
-        **kwargs: Any) -> Observation | tuple[Observation, ...]: ...
-    # `select` accepts no channel name, and the list is typed more narrowly than Host's,
-    # which a list's invariance does not allow.
+        parallel: Observation | None = None) -> Observation | tuple[Observation, ...]: ...
     @staticmethod
     def from_index(  # type: ignore[override]
-        filepath: str | pathlib.Path | FCPath, *, enclose: bool = False,
-        supplement: str | pathlib.Path | FCPath | object | None = None,
-        label: Pds3Label | None = None, row_dicts: list[dict[str, Any]] | None = None,
+        filepath: str | pathlib.Path | FCPath, *,
+        supplement: str | pathlib.Path | FCPath | object | None = ...,
+        label: Pds3Label | None = None,
+        row_dicts: Iterable[dict[str, Any]] | None = None,
+        enclose: bool = False,
         pds3_options: dict[str, Any] | None = None,
         filter: dict[str, Any] | None = None,
-        select: int | slice | tuple[int | slice, ...] | None = None,
+        select: _Select | None = None,
         target: str | Body | None = None, lightsource: LightSource | None = None,
         path: str | Path | None = None, frame: str | Frame | None = None,
         cadence: Cadence | None = None, fov: FOV | None = None,
         calibrations: Calibration | list[Calibration] | None = None,
         timeshift: tuple[float, str] | None = None,
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
-        parallel: Observation | None = None,
-        **kwargs: Any) -> list[Observation | ObsArray]: ...
+        parallel: Observation | None = None) -> Iterator[Observation | ObsArray]: ...
     @staticmethod
-    def initialize(*, ck: str = 'reconstructed', planets: list[Any] | None = None,
+    def initialize(*, ck: str = 'reconstructed',
+        planets: int | Sequence[int] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 
@@ -123,15 +172,16 @@ class CassiniVIMS(Host):
         calibrations: Calibration | list[Calibration] | None = None,
         timeshift: tuple[float, str] | None = None,
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
-        parallel: Observation | None = None, **kwargs: Any
+        parallel: Observation | None = None
         ) -> tuple[Observation | None, Observation | None] | Observation | None: ...
-    # Every row is a (vis, ir) pair or a selection from one, so the list is typed more
-    # narrowly than Host's, which a list's invariance does not allow.
+    # Every row is a (vis, ir) pair or a selection from one, so the iterator is typed
+    # more narrowly than Host's.
     @staticmethod
     def from_index(  # type: ignore[override]
         filepath: str | pathlib.Path | FCPath, *,
-        supplement: str | pathlib.Path | FCPath | object | None = None,
-        label: Pds3Label | None = None, row_dicts: list[dict[str, Any]] | None = None,
+        supplement: str | pathlib.Path | FCPath | object | None = ...,
+        label: Pds3Label | None = None,
+        row_dicts: Iterable[dict[str, Any]] | None = None,
         pds3_options: dict[str, Any] | None = None,
         filter: dict[str, Any] | None = None,
         select: int | slice | str | tuple[int | slice | str, ...] | None = None,
@@ -141,14 +191,15 @@ class CassiniVIMS(Host):
         calibrations: Calibration | list[Calibration] | None = None,
         timeshift: tuple[float, str] | None = None,
         navigation: tuple[float, ...] | None = None, tracker: str | None = None,
-        parallel: Observation | None = None, **kwargs: Any
-        ) -> list[tuple[Observation | None, Observation | None] | Observation
-                  | None]: ...
+        parallel: Observation | None = None
+        ) -> Iterator[tuple[Observation | None, Observation | None] | Observation
+                      | None]: ...
     @staticmethod
     def meshgrid_and_times(obs: Observation, *, oversample: float = 6,
         extend: float = 1.5) -> tuple[Meshgrid, Scalar]: ...
     @staticmethod
-    def initialize(*, ck: str = 'reconstructed', planets: list[Any] | None = None,
+    def initialize(*, ck: str = 'reconstructed',
+        planets: int | Sequence[int] | None = None,
         asof: str | None = None, spk: str = 'reconstructed', gapfill: bool = True,
         mst_pck: bool = True, irregulars: bool = True) -> None: ...
 
