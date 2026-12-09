@@ -11,10 +11,10 @@ requires-python = ">=3.11"
 dependencies = [
   "cspyce>=2.3.2",
   "numpy>=2.0",
-  "rms-filecache>=2.0.3",
+  "rms-filecache>=3.0.0",
   "rms-julian>=3.0.2",
   "rms-oops @ git+https://github.com/SETI/rms-oops.git@rf_261124_host_contract",
-  "rms-pdsparser>=2.3.0",
+  "rms-pdsparser>=2.4.1",
   "rms-vicar>=1.4.0",
 ]
 license = "Apache-2.0"
@@ -59,7 +59,7 @@ dev = [
   "pytest>=7.0",
   "pytest-cov>=4.0",
   "pytest-xdist>=3.8.0",
-  "ruff>=0.8",
+  "ruff>=0.10",
   # "bandit[toml]>=1.8",
   "pyroma>=4.2",
   # "vulture>=2.14",
