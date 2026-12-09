@@ -126,9 +126,10 @@ nitpick_ignore_regex = [
     # Napoleon splits a type such as "(bool, optional)" on the comma and looks up each
     # piece, so the trailing "optional" of every optional parameter arrives here.
     (r'py:class', r'optional'),
-    # ObsArray is a type alias in oops.host for an object array of Observations. The
-    # signatures that autodoc renders give it unqualified, so it does not match the
-    # oops.host.ObsArray entry of the oops inventory.
+    # ObsArray, the type alias of oops.host for an object array of Observations, is in
+    # the return type of CassiniUVIS.from_index. A type in a docstring is looked up as a
+    # class, but oops documents the alias as data, so its inventory has no class entry
+    # for it, under this name or as oops.host.ObsArray.
     (r'py:class', r'ObsArray'),
 ]
 

@@ -28,8 +28,9 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   (`-W -n`), codespell and PyMarkdown. `ruff format` is disabled.
   `.github/workflows/run-tests.yml` runs the same set. `scripts/setup-venv.sh` builds the
   `venv/` that the scripts expect; set `VENV` to use another.
-- The `ObsArray` entry in `nitpick_ignore_regex` in `docs/conf.py` stays: the signatures
-  that autodoc renders name the alias unqualified, so the oops inventory cannot resolve it.
+- The `ObsArray` entry in `nitpick_ignore_regex` in `docs/conf.py` stays: the return type
+  of `CassiniUVIS.from_index` names the alias, and oops documents it as data, so Sphinx,
+  which looks up a docstring type as a class, finds no target for it.
 - The type information is published in two stubs: `host_cassini/__init__.pyi` declares
   the three hosts in full, and `host_cassini/oops/__init__.pyi` re-exports them. `stubtest`
   checks them against the runtime in the check script and in CI, so adding, renaming or
