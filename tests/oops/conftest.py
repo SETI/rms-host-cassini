@@ -195,9 +195,6 @@ class FakeSpiceDB:
         inst_kernels (list[FakeKernel]): Returned by `select_inst`.
         kernel_dict (dict): Returned by `as_dict`.
         used (list[str]): Returned by `used_basenames`.
-        released_later (set[str]): The C kernel sets released after every date that a
-            test gives, for which `select_ck` given a date raises ValueError, as spicedb
-            does when a date selects none of a set.
     """
 
     calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = field(default_factory=list)
@@ -207,7 +204,6 @@ class FakeSpiceDB:
         default_factory=lambda: [FakeKernel('cas_iss_v10.ti')])
     kernel_dict: dict[str, Any] = field(default_factory=ik_dict)
     used: list[str] = field(default_factory=lambda: ['cas_v43.tf', 'cas_iss_v10.ti'])
-    released_later: set[str] = field(default_factory=set)
 
     def _record(self, func: str, /, *args: Any, **kwargs: Any) -> None:
         self.calls.append((func, args, kwargs))
@@ -240,8 +236,6 @@ class FakeSpiceDB:
 
     def select_ck(self, *args: Any, **kwargs: Any) -> list[FakeKernel]:
         self._record('select_ck', *args, **kwargs)
-        if kwargs.get('asof') is not None and kwargs['name'] in self.released_later:
-            raise ValueError('no results found matching query')
         return self.ck_kernels.get(kwargs['name'], [])
 
     def select_inst(self, *args: Any, **kwargs: Any) -> list[FakeKernel]:

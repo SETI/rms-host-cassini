@@ -128,12 +128,11 @@ opening the first product:
     True, the default, to load the Saturn system's rotation models of the small moons.
 
 ``asof``
-    A date, such as ``'2010-01-01'``, to use only the kernels that existed before it;
-    None, the default, uses the latest kernels. It applies to the planetary kernels, the
-    ephemerides of the spacecraft, the C kernels, the clock, frame, and instrument
-    kernels, and the instrument kernel that each host reads in its first call. When
-    none of the cruise C kernels was released by the date, every one of them is
-    loaded, as without a date, and the same holds for the gapfill C kernels. The cruise
+    Only use SPICE kernels released on or before this date, such as ``'2010-01-01'``;
+    None, the default, ignores the date. A kind of kernel of which none was released by
+    the date is selected as without a date. The date applies to the planetary kernels,
+    the ephemerides of the spacecraft, the C kernels, the clock, frame, and instrument
+    kernels, and the instrument kernel that each host reads in its first call. The cruise
     kernels were released in 2018 and the gapfill kernels from 2014 through 2018, so a
     date during the mission loads every cruise kernel.
 

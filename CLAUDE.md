@@ -105,10 +105,6 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   in, the furnished kernels of each kind keep the order of the full list kept in
   `CK_KERNELS` or `SPK_KERNELS`, the later taking precedence. With reconstructed
   pointing that list is `CAS-CK-CRUISE`, then `CAS-CK-RECONSTRUCTED`, then `CAS-CK-JUP`.
-- `spicedb.select_ck()` raises ValueError when `asof` selects none of a set, where the
-  SPK selection drops the date. `_select_cks()` follows the SPK rule for the cruise and
-  gapfill sets, whose kernels were released from 2014 on; the other C kernel sets take
-  `asof` as spicedb does.
 - Running anything needs a SPICE kernel database through `spicedb` (`SPICE_PATH`, or
   `$OOPS_RESOURCES/SPICE`, plus `SPICE_SQLITE_DB_NAME`). It must contain the kernel sets
   `CAS-SPK-*`, `CAS-CK-*`, `CAS-CK-CRUISE` and `CAS-CK-GAPFILL`. `spicedb` currently ships
