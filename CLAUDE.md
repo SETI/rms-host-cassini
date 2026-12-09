@@ -28,11 +28,8 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   (`-W -n`), codespell and PyMarkdown. `ruff format` is disabled.
   `.github/workflows/run-tests.yml` runs the same set. `scripts/setup-venv.sh` builds the
   `venv/` that the scripts expect; set `VENV` to use another.
-- The host contract that these hosts build on (`_index_rows`, `_set_path_attributes`,
-  `_correct_label_text`) is unreleased: `pyproject.toml` installs rms-oops from its
-  `rf_261124_host_contract` branch. Give it a minimum version once a release has it.
-  The `ObsArray` entry in `nitpick_ignore_regex` in `docs/conf.py` stays: oops never
-  documents that type alias.
+- The `ObsArray` entry in `nitpick_ignore_regex` in `docs/conf.py` stays: the signatures
+  that autodoc renders name the alias unqualified, so the oops inventory cannot resolve it.
 - The type information is published in two stubs: `host_cassini/__init__.pyi` declares
   the three hosts in full, and `host_cassini/oops/__init__.pyi` re-exports them. `stubtest`
   checks them against the runtime in the check script and in CI, so adding, renaming or
