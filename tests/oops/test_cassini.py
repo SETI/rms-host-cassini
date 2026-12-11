@@ -24,8 +24,10 @@ from vicar import VicarError
 from host_cassini.oops import CassiniISS
 from host_cassini.oops._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
                                         _fix_cassini_ring_target, _is_null, _label_dict,
-                                        _metadata_subfields, _pds3_options_with_defaults,
-                                        _sclk_from_tdb, _tdb_from_sclk, _without_nulls)
+                                        _metadata_subfields, _mission_phase,
+                                        _pds3_options_with_defaults, _sclk_from_tdb,
+                                        _tdb_from_sclk, _with_mission_phase,
+                                        _without_nulls)
 
 ##########################################################################################
 # Mission constants
@@ -947,3 +949,69 @@ def test_label_dict_gives_the_sources_of_a_label_parsed_without_them() -> None:
     assert label_dict['QUBE']['START_TIME_source'] == '2017-213T11:30:47.891'
 
 ##########################################################################################
+
+
+##########################################################################################
+# Mission phases
+##########################################################################################
+
+
+def phase_at(iso: str) -> str | None:
+    """The mission phase of a UTC time given as ISO text."""
+
+    phase: str | None = _mission_phase(julian.tdb_from_iso(iso))
+    return phase
+
+
+def test_mission_phase_encounter_day_wins_over_its_period() -> None:
+    assert phase_at('1999-230T12:00:00') == 'EARTH ENCOUNTER'
+
+
+def test_mission_phase_range_includes_its_start() -> None:
+    assert phase_at('2005-015T00:00:00') == 'TOUR (PRIME MISSION)'
+
+
+def test_mission_phase_range_excludes_its_end() -> None:
+    assert phase_at('2008-183T00:00:00') == 'EQUINOX MISSION (XM)'
+
+
+def test_mission_phase_before_the_encounter_day_is_the_period() -> None:
+    assert phase_at('1999-229T23:59:59') == 'INTERPLANETARY CRUISE'
+
+
+def test_mission_phase_after_the_encounter_day_is_the_period() -> None:
+    assert phase_at('1999-231T00:00:00') == 'INTERPLANETARY CRUISE'
+
+
+def test_mission_phase_first_range_start() -> None:
+    assert phase_at('1997-001T00:00:00') == 'INTERPLANETARY CRUISE'
+
+
+def test_mission_phase_last_range_last_second() -> None:
+    assert phase_at('2019-365T23:59:59') == 'SOLSTICE MISSION (XXM)'
+
+
+def test_mission_phase_last_range_end_is_outside() -> None:
+    assert phase_at('2020-001T00:00:00') is None
+
+
+def test_mission_phase_before_every_range_is_none() -> None:
+    assert phase_at('1996-365T23:59:59') is None
+
+
+def test_with_mission_phase_replaces_the_value_in_place() -> None:
+    result = _with_mission_phase({'A': 1, 'MISSION_PHASE_NAME': 'TOUR', 'B': 2},
+                                 julian.tdb_from_iso('2005-020T00:00:00'))
+    assert list(result) == ['A', 'MISSION_PHASE_NAME', 'B']
+
+
+def test_with_mission_phase_drops_the_value_outside_every_range() -> None:
+    source = {'MISSION_PHASE_NAME': 'TOUR'}
+    result = _with_mission_phase(source, julian.tdb_from_iso('2021-001T00:00:00'))
+    assert result == {}
+    assert source == {'MISSION_PHASE_NAME': 'TOUR'}
+
+
+def test_with_mission_phase_adds_the_value_the_source_lacks() -> None:
+    result = _with_mission_phase({}, julian.tdb_from_iso('2005-020T00:00:00'))
+    assert result == {'MISSION_PHASE_NAME': 'TOUR (PRIME MISSION)'}

@@ -23,15 +23,92 @@ VIMS
     The host takes its metadata from the one label it read: the cube's own label when
     given the cube, and the detached label when given that.
 
+The mission phase
+=================
+
+For ISS, UVIS, and VIMS, and for observations made from a file as well as from an index,
+``MISSION_PHASE_NAME`` in ``dict`` is the mission phase of the observation's start time,
+whatever the label, the header, or the index gives. The phase is the first range in the
+table below that contains the start time. Each range includes its start and excludes its
+end, both at 00:00 UTC on the given day of the year, and each encounter day comes before
+the period that surrounds it, so that every time has one phase. If no range
+contains the start time, ``dict`` has no ``MISSION_PHASE_NAME``. ``label_dict`` and
+``header_dict`` give the value as the file writes it.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Name
+     - From
+     - To
+   * - VENUS 1 ENCOUNTER
+     - 1998-116
+     - 1998-117
+   * - VENUS 2 ENCOUNTER
+     - 1999-175
+     - 1999-176
+   * - EARTH ENCOUNTER
+     - 1999-230
+     - 1999-231
+   * - JUPITER ENCOUNTER
+     - 2000-365
+     - 2000-366
+   * - PHOEBE ENCOUNTER
+     - 2004-163
+     - 2004-164
+   * - SATURN ORBIT INSERTION
+     - 2004-183
+     - 2004-184
+   * - TITAN A ENCOUNTER
+     - 2004-300
+     - 2004-301
+   * - TITAN B ENCOUNTER
+     - 2004-348
+     - 2004-349
+   * - INTERPLANETARY CRUISE
+     - 1997-001
+     - 1999-312
+   * - OUTER CRUISE
+     - 1999-312
+     - 2002-189
+   * - SCIENCE CRUISE
+     - 2002-189
+     - 2004-012
+   * - APPROACH SCIENCE
+     - 2004-012
+     - 2004-163
+   * - TOUR PRE-HUYGENS
+     - 2004-163
+     - 2004-359
+   * - HUYGENS PROBE SEPARATION
+     - 2004-359
+     - 2004-360
+   * - HUYGENS DESCENT
+     - 2004-360
+     - 2005-014
+   * - TITAN C HUYGENS
+     - 2005-014
+     - 2005-015
+   * - TOUR (PRIME MISSION)
+     - 2005-015
+     - 2008-183
+   * - EQUINOX MISSION (XM)
+     - 2008-183
+     - 2010-273
+   * - SOLSTICE MISSION (XXM)
+     - 2010-273
+     - 2020-001
+
+For ISS, the start time is the start of the exposure.
+
 Merging the two ISS labels
 ==========================
 
 The host first writes the VICAR header's values in the forms and types that the PDS3
 labels give them: ``IMAGE_NUMBER`` as text, ``IMAGE_OBSERVATION_TYPE`` as a set, a
-single ``OPTICS_TEMPERATURE``, the front temperature, as the pair of it and None, and
-``MISSION_PHASE_NAME`` with spaces in place of underscores. The VICAR headers of the
-first 1250 images of the cruise use older keywords, which the host renames to the
-keywords of their labels (see :doc:`user_guide_appendix_cruise`).
+single ``OPTICS_TEMPERATURE``, the front temperature, as the pair of it and None. The
+VICAR headers of the first 1250 images of the cruise use older keywords, which the host
+renames to the keywords of their labels (see :doc:`user_guide_appendix_cruise`).
 
 Where only one label gives an item, its value is used. Where both give it, the item
 always takes its value from the same label, for every image, whether or not the two
@@ -67,11 +144,6 @@ agree:
    * - ``EARTH_RECEIVED_START_TIME`` and ``EARTH_RECEIVED_STOP_TIME``
      - PDS3 label
      - The two differ by a millisecond, and nothing shows which is right.
-   * - ``MISSION_PHASE_NAME``
-     - VICAR header
-     - Every early cruise label gives ``SCIENCE CRUISE``, while each header gives the
-       mission phase of the image's date. Elsewhere the two differ only in the
-       underscores that the headers write.
    * - ``METHOD_DESC``
      - VICAR header
      - The labels replace each semicolon and comma with a space and each ``@`` with a
