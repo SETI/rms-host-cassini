@@ -552,6 +552,77 @@ def _pds3_options_with_defaults(options):
     return options
 
 
+# The mission phases, in the order that decides between them: the first range that
+# contains a time gives its phase, so each encounter day wins over the period around it.
+# A range includes its start and excludes its end, both at 00:00 UTC on the given day of
+# the year.
+_MISSION_PHASE_RANGES = (
+    ('VENUS 1 ENCOUNTER',         '1998-116', '1998-117'),
+    ('VENUS 2 ENCOUNTER',         '1999-175', '1999-176'),
+    ('EARTH ENCOUNTER',           '1999-230', '1999-231'),
+    ('JUPITER ENCOUNTER',         '2000-365', '2000-366'),
+    ('PHOEBE ENCOUNTER',          '2004-163', '2004-164'),
+    ('SATURN ORBIT INSERTION',    '2004-183', '2004-184'),
+    ('TITAN A ENCOUNTER',         '2004-300', '2004-301'),
+    ('TITAN B ENCOUNTER',         '2004-348', '2004-349'),
+    ('INTERPLANETARY CRUISE',     '1997-001', '1999-312'),
+    ('OUTER CRUISE',              '1999-312', '2002-189'),
+    ('SCIENCE CRUISE',            '2002-189', '2004-012'),
+    ('APPROACH SCIENCE',          '2004-012', '2004-163'),
+    ('TOUR PRE-HUYGENS',          '2004-163', '2004-359'),
+    ('HUYGENS PROBE SEPARATION',  '2004-359', '2004-360'),
+    ('HUYGENS DESCENT',           '2004-360', '2005-014'),
+    ('TITAN C HUYGENS',           '2005-014', '2005-015'),
+    ('TOUR (PRIME MISSION)',      '2005-015', '2008-183'),
+    ('EQUINOX MISSION (XM)',      '2008-183', '2010-273'),
+    ('SOLSTICE MISSION (XXM)',    '2010-273', '2020-001'),
+)
+
+# The same ranges as (name, first TDB second, TDB second after the last)
+_MISSION_PHASES = tuple((name, julian.tdb_from_iso(first + 'T00:00:00'),
+                         julian.tdb_from_iso(last + 'T00:00:00'))
+                        for (name, first, last) in _MISSION_PHASE_RANGES)
+
+
+def _mission_phase(tstart):
+    """The mission phase of a time.
+
+    Parameters:
+        tstart (float): The start time of an observation in TDB seconds.
+
+    Returns:
+        str | None: The name of the first range of `_MISSION_PHASE_RANGES` that includes
+        the time; None if no range does.
+    """
+
+    for (name, first, last) in _MISSION_PHASES:
+        if first <= tstart < last:
+            return name
+    return None
+
+
+def _with_mission_phase(dict_, tstart):
+    """A copy of an observation's metadata with the mission phase of its start time.
+
+    Parameters:
+        dict_ (dict[str, Any]): The metadata as its source gives it. It is not modified.
+        tstart (float): The start time of the observation in TDB seconds.
+
+    Returns:
+        dict[str, Any]: A copy in which MISSION_PHASE_NAME is the phase of `tstart` in
+        upper case, whether or not the source gave one, or is left out if no phase
+        includes the time.
+    """
+
+    result = dict(dict_)
+    phase = _mission_phase(tstart)
+    if phase is None:
+        result.pop('MISSION_PHASE_NAME', None)
+    else:
+        result['MISSION_PHASE_NAME'] = phase
+    return result
+
+
 def _metadata_subfields(meta):
     """The subfields of a UVIS or VIMS observation that come from its metadata.
 

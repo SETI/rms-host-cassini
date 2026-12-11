@@ -597,6 +597,19 @@ def test_from_file_time_keeps_every_digit(tmp_path: pathlib.Path) -> None:
     assert ir.dict['START_TIME'] == _SUB_MS_TIME
 
 
+def test_from_index_mission_phase_is_derived_from_the_time() -> None:
+    row = index_row(MISSION_PHASE_NAME='TOUR')
+    [(_, ir)] = CassiniVIMS.from_index('INDEX.LBL', row_dicts=[row])
+    assert ir.dict['MISSION_PHASE_NAME'] == 'HUYGENS DESCENT'
+
+
+def test_from_file_mission_phase_is_derived_from_the_time(tmp_path: pathlib.Path) -> None:
+    path = write_pds3_cube(tmp_path, MISSION_PHASE_NAME='SCIENCE CRUISE')
+    (_, ir) = CassiniVIMS.from_file(path, astrometry=True)
+    assert ir.dict['MISSION_PHASE_NAME'] == 'HUYGENS DESCENT'
+    assert ir.label_dict['MISSION_PHASE_NAME'] == 'SCIENCE CRUISE'
+
+
 def test_label_from_index_row_leaves_row_unchanged() -> None:
     row = index_row()
     CassiniVIMS._label_from_index_row(row)

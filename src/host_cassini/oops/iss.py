@@ -15,7 +15,8 @@ from vicar     import VicarImage, VicarLabel
 import oops
 from ._cassini import (_Cassini, _POINTING_SUBFIELDS, _file_errors,
                        _fix_cassini_ring_target, _label_dict, _pds3_options_with_defaults,
-                       _sclk_from_tdb, _tdb_from_sclk, _without_nulls)
+                       _sclk_from_tdb, _tdb_from_sclk, _with_mission_phase,
+                       _without_nulls)
 
 __all__ = ['CassiniISS']
 
@@ -262,10 +263,6 @@ _RESOLUTION_RULES = {
     # Label: the two differ by a millisecond, and nothing shows which is right (#10)
     'EARTH_RECEIVED_START_TIME'   : _LABEL,
     'EARTH_RECEIVED_STOP_TIME'    : _LABEL,
-    # Header: every early cruise label says "SCIENCE CRUISE", which the mission catalog
-    # dates 2002 to 2004, while each header names the phase of its 1999-2000 date in that
-    # catalog; elsewhere the two differ only in the underscores the headers write (#10)
-    'MISSION_PHASE_NAME'          : _HEADER,
     # Header: the labels replace ";" and "," with spaces and "@" with a line break (#10)
     'METHOD_DESC'                 : _HEADER,
 }
@@ -362,10 +359,9 @@ class CassiniISS(oops.Host):
         "N/A", "NULL", "NOT APPLICABLE", "---" or the empty string, in any case) counts as
         missing from it, as does -999 in a temperature, data rate or compression item.
         Where the label and the header both give an item, one fixed source supplies it,
-        the same for every image: the header for MISSION_PHASE_NAME, which the early
-        cruise labels give as "SCIENCE CRUISE" while each header names the phase of the
-        image's date, and for METHOD_DESC, whose semicolons, commas and "@" the labels
-        replace; the label for every other item. A value missing from the fixed source is
+        the same for every image: the header for METHOD_DESC,
+        whose semicolons, commas and "@" the labels replace; the label for every other
+        item. A value missing from the fixed source is
         taken from the other. An item missing from every source read is left out.
 
         Every date and time in `dict`, `label_dict` and `header_dict` is the text that the
@@ -376,7 +372,7 @@ class CassiniISS(oops.Host):
 
         The header's values are first written in the label's forms and types: IMAGE_NUMBER
         is text, IMAGE_OBSERVATION_TYPE is a set, a single OPTICS_TEMPERATURE is the pair
-        of it and None, and MISSION_PHASE_NAME has spaces for underscores. The VICAR
+        of it and None. The VICAR
         headers of the early cruise images, the first 1250 of the cruise, which use older
         keywords, are given the names and spellings of their labels: INSTRUMENT_HOST_NAME
         "CASSINI ORBITER"; INSTRUMENT_NAME from INSTRUMENT_ID; FILTER_NAME, the pair of
@@ -480,9 +476,12 @@ class CassiniISS(oops.Host):
             * `filter`, `filter1` and `filter2`; `gain_mode`; `label_target`;
               `observation_id`; and `spacecraft_clock_start_count` and
               `spacecraft_clock_stop_count`, each when the metadata gives its items.
-            * `dict`: the merged metadata, keyed by the PDS3 names, as described above.
-              It holds every item of each source read whose value is not missing, the
-              keys that the label parser adds included, such as "START_TIME_fmt"; in a
+            * `dict`: the merged metadata, keyed by the PDS3 names, as described above,
+              except that MISSION_PHASE_NAME is the phase of the observation's start
+              time in the host's table of mission phases, in upper
+              case, whatever the sources give, and is left out if the time is in none of
+              them. It holds every item of each source read whose value is not missing,
+              the keys that the label parser adds included, such as "START_TIME_fmt"; in a
               list, a missing element is None.
             * `label_dict`: the parsed PDS3 label, as its parser gives it, when the label
               was read.
@@ -657,10 +656,12 @@ class CassiniISS(oops.Host):
             file subfields: `filepath` is the row's VOLUME_ID and
             FILE_SPECIFICATION_NAME joined by "/", relative to the root of the volumes,
             and `basename` is the file name. `dict` is the row as the table gives it,
-            with the "_mask" entry of each column, except that a clock count with fewer
-            than three digits after the point is padded on the right with zeros, as the
-            labels give it, such as "1473199010.120" for "1473199010.12", and one with
-            no point is followed by ".000".
+            with the "_mask" entry of each column, except that MISSION_PHASE_NAME is the
+            phase of the observation's start time in the host's table of mission phases,
+            in upper case, and is left out if the time is in none of them, and that a
+            clock count with fewer than three digits after the point is padded on the
+            right with zeros, as the labels give it, such as "1473199010.120" for
+            "1473199010.12", and one with no point is followed by ".000".
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.
@@ -814,7 +815,8 @@ class CassiniISS(oops.Host):
         oops.Host._set_path_attributes(obs, image_path, label_path)
 
         # Extra attributes
-        obs.insert_subfields(CassiniISS._get_subfields(dict_))
+        obs.insert_subfields(
+            CassiniISS._get_subfields(_with_mission_phase(dict_, tstart)))
         obs.insert_subfields(_POINTING_SUBFIELDS)
 
         # With a custom frame, pointing never came from a CK, so any CK that happens to be
@@ -1138,9 +1140,8 @@ class CassiniISS(oops.Host):
 
         Returns:
             Any: IMAGE_NUMBER as text; IMAGE_OBSERVATION_TYPE as a set; a single
-            OPTICS_TEMPERATURE, the front temperature, as the pair of it and None;
-            MISSION_PHASE_NAME with spaces for underscores; any other value, a time among
-            them, unchanged.
+            OPTICS_TEMPERATURE, the front temperature, as the pair of it and None; any
+            other value, a time among them, unchanged.
         """
 
         if key == 'IMAGE_NUMBER' and isinstance(value, int):
@@ -1149,8 +1150,6 @@ class CassiniISS(oops.Host):
             return {value} if isinstance(value, str) else set(value)
         if key == 'OPTICS_TEMPERATURE' and isinstance(value, float):
             return [value, None]
-        if key == 'MISSION_PHASE_NAME' and isinstance(value, str):
-            return value.replace('_', ' ')
         return value
 
     ######################################################################################

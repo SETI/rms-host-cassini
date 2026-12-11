@@ -24,7 +24,8 @@ import oops
 from oops.host import HostFormatError, HostIndexError, WrongHostError
 from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
                        _fix_cassini_ring_target, _label_dict, _metadata_subfields,
-                       _pds3_options_with_defaults, _tdb_from_sclk, _without_nulls)
+                       _pds3_options_with_defaults, _tdb_from_sclk, _with_mission_phase,
+                       _without_nulls)
 
 __all__ = ['CassiniVIMS']
 
@@ -371,8 +372,11 @@ class CassiniVIMS(oops.Host):
             `header_dict` are as the parser gives them. `dict` is whichever of them was
             read, in a standard form, without the values that PDS3 writes for no value
             ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---" or the empty
-            string), each of which is left out, or None in a list. In that form, the
-            cube's description is under both "QUBE" and "SPECTRAL_QUBE", the items of a
+            string), each of which is left out, or None in a list, and with
+            MISSION_PHASE_NAME as the phase of the observation's start time in the
+            host's table of mission phases, in upper case, which is left out if the
+            time is in none of them. In that form, the cube's description is under both
+            "QUBE" and "SPECTRAL_QUBE", the items of a
             cube's own label that do not describe its structure are also at the top
             level, and a detached label also holds the items of the VIMS format files,
             such as CORE_NAME.
@@ -555,7 +559,9 @@ class CassiniVIMS(oops.Host):
             subfields: `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME
             joined by "/", relative to the root of the volumes, and `basename` is the
             file name. `dict` is the merged row as the tables give it, with the "_mask"
-            entry of each column.
+            entry of each column and MISSION_PHASE_NAME as the phase of the
+            observation's start time in the host's table of mission phases, in upper
+            case, which is left out if the time is in none of them.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.
@@ -740,6 +746,7 @@ class CassiniVIMS(oops.Host):
 
         # Load any needed SPICE kernels
         tstart = julian.tdb_from_iso(label['START_TIME'])
+        subfields = {**subfields, 'dict': _with_mission_phase(subfields['dict'], tstart)}
         tstop = julian.tdb_from_iso(label['STOP_TIME'])
         _Cassini.load_spks(tstart, tstop)
         using_cks =  overrides['frame'] is None
