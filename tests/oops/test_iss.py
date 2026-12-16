@@ -536,7 +536,7 @@ def test_snapshot_subfields() -> None:
     assert obs.host == 'Cassini'
     assert obs.instrument == 'ISS'
     assert obs.texp == 1.
-    assert obs.dict is dict_
+    assert obs.dict == {**dict_, 'MISSION_PHASE_NAME': 'HUYGENS DESCENT'}
     assert obs.spacecraft_clock_start_count == '1.000'
     assert obs.spacecraft_clock_stop_count == '2.000'
     assert obs.spice_to_frame is iss._CMATRIX_ROTATION
@@ -1036,15 +1036,24 @@ def test_from_file_merges_both_sources(tmp_path: pathlib.Path) -> None:
 @uses_iss_file
 @pytest.mark.parametrize(('item', 'label', 'header', 'expected'), [
     ('METHOD_DESC', 'A B', 'A;B', 'A;B'),
-    ('MISSION_PHASE_NAME', 'SCIENCE CRUISE', 'CHECK_OUT', 'CHECK OUT'),
     ('DESCRIPTION', 'CALIBRATED', 'RAW', 'CALIBRATED'),
     ('DESCRIPTION', 'N/A', 'RAW', 'RAW'),
-], ids=['header-wins', 'header-wins-in-label-form', 'label-wins', 'null-falls-through'])
+], ids=['header-wins', 'label-wins', 'null-falls-through'])
 def test_from_file_resolves_differences(tmp_path: pathlib.Path, item: str, label: str,
                                         header: str, expected: str) -> None:
     changes: dict[str, Any] = {item: label}
     path = write_pds3_image(tmp_path, header={item: header}, **changes)
     assert CassiniISS.from_file(path).dict[item] == expected
+
+
+@uses_iss_file
+def test_from_file_mission_phase_is_derived_from_the_time(tmp_path: pathlib.Path) -> None:
+    path = write_pds3_image(tmp_path, header={'MISSION_PHASE_NAME': 'CHECK_OUT'},
+                            MISSION_PHASE_NAME='SCIENCE CRUISE')
+    obs = CassiniISS.from_file(path)
+    assert obs.dict['MISSION_PHASE_NAME'] == 'HUYGENS DESCENT'
+    assert obs.label_dict['MISSION_PHASE_NAME'] == 'SCIENCE CRUISE'
+    assert obs.header_dict['MISSION_PHASE_NAME'] == 'CHECK_OUT'
 
 
 @uses_iss_file
@@ -1089,9 +1098,8 @@ def test_from_file_time_keeps_every_digit(tmp_path: pathlib.Path) -> None:
     ('IMAGE_OBSERVATION_TYPE', ['SCIENCE', 'SUPPORT'], {'SCIENCE', 'SUPPORT'}),
     ('OPTICS_TEMPERATURE', 0.712693, [0.712693, None]),
     ('OPTICS_TEMPERATURE', [0.79789, 1.90571], [0.79789, 1.90571]),
-    ('MISSION_PHASE_NAME', 'APPROACH_SCIENCE', 'APPROACH SCIENCE'),
 ], ids=['other-text', 'image-number', 'observation-type', 'observation-types',
-        'optics-temperature', 'optics-temperatures', 'mission-phase'])
+        'optics-temperature', 'optics-temperatures'])
 def test_vicar_header_takes_pds3_forms(item: str, header: Any, expected: Any) -> None:
     header_dict = label_dict(**{item: header})
     assert CassiniISS._pds3_dict_from_vicar(header_dict)[item] == expected
@@ -1389,6 +1397,13 @@ def test_from_index_dict_is_the_row(
     assert index_snapshots[0].dict['TARGET_NAME_mask'] is np.False_
 
 
+def test_from_index_mission_phase_is_derived_from_the_time(
+        tmp_path: pathlib.Path) -> None:
+    path = write_index(tmp_path, MISSION_PHASE_NAME=['TOUR', 'TOUR'])
+    obs = next(iter(CassiniISS.from_index(path)))
+    assert obs.dict['MISSION_PHASE_NAME'] == 'TOUR (PRIME MISSION)'
+
+
 def test_from_index_pointing_subfields(
         index_snapshots: list[oops.observation.Snapshot]) -> None:
     assert index_snapshots[0].ck_object_id == -82000
@@ -1530,13 +1545,14 @@ WAC_VALUES = {
     'uv_shape'                    : (256, 256),
     'START_TIME'                  : '2017-233T13:26:53.590',
     'STOP_TIME'                   : '2017-233T13:27:49.590',
-    'MISSION_PHASE_NAME'          : 'EXTENDED-EXTENDED MISSION',
+    'MISSION_PHASE_NAME'          : 'SOLSTICE MISSION (XXM)',
 }
 
 # N1294639426_1, an early cruise image. Its label gives the start count 1294639106.000,
 # the stop count less the 320 ms exposure counted as seconds; the test clock reads a
 # count as seconds, so the computed start count is 0.32 s before the stop count. Its
-# header gives the mission phase CHECK_OUT, where its label says SCIENCE CRUISE.
+# label says the mission phase SCIENCE CRUISE, which the host replaces with the phase of
+# its date.
 EARLY_VALUES = {
     'detector'                    : 'NAC',
     'sampling'                    : 'SUM4',
@@ -1557,7 +1573,7 @@ EARLY_VALUES = {
     'uv_shape'                    : (256, 256),
     'START_TIME'                  : '1999-010T05:59:04.167',
     'STOP_TIME'                   : '1999-010T05:59:04.167',
-    'MISSION_PHASE_NAME'          : 'CHECK OUT',
+    'MISSION_PHASE_NAME'          : 'INTERPLANETARY CRUISE',
 }
 
 # The files of the rows of the cut-down index, in index order

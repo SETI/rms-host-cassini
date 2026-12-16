@@ -15,7 +15,8 @@ from pdsparser import Pds3Label
 import oops
 from oops.host import HostFormatError, HostIndexError
 from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors, _label_dict,
-                       _metadata_subfields, _pds3_options_with_defaults, _without_nulls)
+                       _metadata_subfields, _pds3_options_with_defaults,
+                       _with_mission_phase, _without_nulls)
 
 __all__ = ['CassiniUVIS']
 
@@ -246,7 +247,10 @@ class CassiniUVIS(oops.Host):
             and `data`, unless `astrometry` is True. `label_dict` is the parsed label, as
             its parser gives it, and `dict` is the same without the values that PDS3
             writes for no value ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---"
-            or the empty string), each of which is left out, or None in a list.
+            or the empty string), each of which is left out, or None in a list, and with
+            MISSION_PHASE_NAME as the phase of the observation's start time in the
+            host's table of mission phases, in upper case, which is left out if the
+            time is in none of them.
 
             Every date and time in `label_dict` and `dict` is the text that the label
             writes, character for character, such as "2017-001T03:49:53.166" or
@@ -422,7 +426,9 @@ class CassiniUVIS(oops.Host):
             `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME joined by "/",
             relative to the root of the volumes, and `basename` is the file name. `dict`
             is the merged row as the tables give it, with the "_mask" entry of each
-            column.
+            column and MISSION_PHASE_NAME as the phase of the observation's start time
+            in the host's table of mission phases, in upper case, which
+            is left out if the time is in none of them.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.
@@ -592,6 +598,7 @@ class CassiniUVIS(oops.Host):
 
         # Load any needed SPICE kernels
         tstart = julian.tdb_from_iso(label['START_TIME'])
+        subfields = {**subfields, 'dict': _with_mission_phase(subfields['dict'], tstart)}
         tstop = julian.tdb_from_iso(label['STOP_TIME'])
         _Cassini.load_spks(tstart, tstop)
         if overrides['frame'] is None:

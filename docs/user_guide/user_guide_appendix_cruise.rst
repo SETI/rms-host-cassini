@@ -54,10 +54,11 @@ as it does every other time (see :doc:`user_guide_metadata`). A ``COMPRESSION_RA
 -999 in these headers counts as missing.
 
 Where the header and the label of one of these images disagree, the rules of
-:doc:`user_guide_metadata` apply as for every image. The header gives the
-``MISSION_PHASE_NAME`` of the image's date, where every one of these labels gives
-``SCIENCE CRUISE``, and the label gives the front and back optics temperatures, where
-the header gives the front temperature alone.
+:doc:`user_guide_metadata` apply as for every image. The label gives the front and back
+optics temperatures, where the header gives the front temperature alone. Every one of
+these labels gives ``SCIENCE CRUISE`` as ``MISSION_PHASE_NAME``, which stays in
+``label_dict``, while ``dict`` gives the phase of the image's start time (see
+:doc:`user_guide_metadata`).
 
 The clock counts
 ================

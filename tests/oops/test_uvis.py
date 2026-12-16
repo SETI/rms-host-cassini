@@ -584,6 +584,20 @@ def test_from_file_time_keeps_every_digit(tmp_path: pathlib.Path) -> None:
     assert obs.dict['START_TIME'] == _SUB_MS_TIME
 
 
+def test_from_file_mission_phase_is_derived_from_the_time(tmp_path: pathlib.Path) -> None:
+    path = write_qube(tmp_path, MISSION_PHASE_NAME='SCIENCE CRUISE')
+    obs = CassiniUVIS.from_file(path, astrometry=True)
+    assert obs.dict['MISSION_PHASE_NAME'] == 'HUYGENS DESCENT'
+    assert obs.label_dict['MISSION_PHASE_NAME'] == 'SCIENCE CRUISE'
+
+
+def test_from_index_mission_phase_is_derived_from_the_time(
+        tmp_path: pathlib.Path) -> None:
+    path = write_uvis_index(tmp_path, MISSION_PHASE_NAME=['TOUR'] * 4)
+    obs = next(iter(CassiniUVIS.from_index(path)))
+    assert obs.dict['MISSION_PHASE_NAME'] == 'HUYGENS DESCENT'
+
+
 def test_pointing_subfields(tmp_path: pathlib.Path) -> None:
     obs = CassiniUVIS.from_file(write_qube(tmp_path))
     assert obs.ck_object_id == -82000
