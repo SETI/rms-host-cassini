@@ -1233,7 +1233,7 @@ def test_from_file_early_cruise_counts_with_the_shutter_disabled(
 
 @uses_iss_file
 def test_from_file_keeps_a_later_start_count(tmp_path: pathlib.Path) -> None:
-    counts = _EARLY_COUNTS | {'IMAGE_NUMBER': '1347928997'}
+    counts: dict[str, Any] = _EARLY_COUNTS | {'IMAGE_NUMBER': '1347928997'}
     obs = CassiniISS.from_file(write_pds3_image(tmp_path, **counts), astrometry=True)
     assert obs.spacecraft_clock_start_count == '1294560651.000'
 
