@@ -19,8 +19,8 @@ from pdsparser import Pds3Label
 import pytest
 import vicar
 from conftest import (approx_time, NAC_HALF_FOV_DEG, PIXELS, TEST_FILES, WAC_HALF_FOV_DEG,
-                      FakeSpice, FakeSpiceDB, ik_dict, pds3_lines, tdb_in_month,
-                      write_table)
+                      FakeSpice, FakeSpiceDB, exposure_sclk, ik_dict, pds3_lines,
+                      refuse_sclk, remove_sclk_kernel, tdb_in_month, write_table)
 
 import host_cassini
 import host_cassini.oops
@@ -600,6 +600,37 @@ def test_snapshot_cadence_override() -> None:
     obs = make_snapshot(label_dict(), cadence=cadence)
     assert obs.cadence is cadence
     assert obs.time == (100., 102.)
+
+
+@uses_iss
+def test_snapshot_exposure_sclk() -> None:
+    """The test clock reads the 1 s exposure that ends at IMAGE_TIME as seconds TDB."""
+
+    assert exposure_sclk(snapshot()) == {
+        'exposure_start_sclk'  : '1/157809664.184',
+        'exposure_midtime_sclk': '1/157809664.684',
+        'exposure_end_sclk'    : '1/157809665.184',
+    }
+
+
+@uses_iss
+def test_snapshot_exposure_sclk_follows_the_cadence_override() -> None:
+    obs = make_snapshot(label_dict(), cadence=oops.cadence.SnapCadence(100., 2.))
+    assert exposure_sclk(obs) == {
+        'exposure_start_sclk'  : '1/100.000',
+        'exposure_midtime_sclk': '1/101.000',
+        'exposure_end_sclk'    : '1/102.000',
+    }
+
+
+@uses_iss
+def test_snapshot_exposure_sclk_follows_a_time_shift() -> None:
+    obs = make_snapshot(label_dict(), timeshift=(5., 'T'))
+    assert exposure_sclk(obs) == {
+        'exposure_start_sclk'  : '1/157809669.184',
+        'exposure_midtime_sclk': '1/157809669.684',
+        'exposure_end_sclk'    : '1/157809670.184',
+    }
 
 
 @pytest.fixture
@@ -1576,6 +1607,14 @@ EARLY_VALUES = {
     'MISSION_PHASE_NAME'          : 'INTERPLANETARY CRUISE',
 }
 
+# The clock readings of the 56 s exposure of W1882017443_1, which the test clock reads as
+# seconds TDB
+WAC_EXPOSURE_SCLK = {
+    'exposure_start_sclk'  : '1/556594082.773',
+    'exposure_midtime_sclk': '1/556594110.773',
+    'exposure_end_sclk'    : '1/556594138.773',
+}
+
 # The files of the rows of the cut-down index, in index order
 ISS_INDEX_FILES = ['N1881830414_1.IMG', 'N1881896723_1.IMG', 'W1882017443_1.IMG',
                    'N1882154660_1.IMG', 'N1882166287_1.IMG', 'N1883051935_1.IMG']
@@ -1628,6 +1667,33 @@ def test_archive_wac_times(source: str) -> None:
 
     tstart = julian.tdb_from_iso('2017-08-21T13:26:53.590')
     assert wac_source(source).time == approx_time((tstart, tstart + 56.))
+
+
+@pytest.mark.parametrize('source', WAC_SOURCES)
+def test_archive_wac_exposure_sclk(source: str) -> None:
+    """Every source of W1882017443_1 gives the clock at the start, middle and end of its
+    exposure."""
+
+    assert exposure_sclk(wac_source(source)) == WAC_EXPOSURE_SCLK
+
+
+@pytest.mark.parametrize('absent', list(WAC_EXPOSURE_SCLK))
+def test_archive_wac_exposure_sclk_outside_the_clock_kernel(
+        monkeypatch: pytest.MonkeyPatch, absent: str) -> None:
+    """A time that the clock kernel does not cover leaves out its subfield alone."""
+
+    refuse_sclk(monkeypatch, WAC_EXPOSURE_SCLK[absent])
+    expected = {name: count for (name, count) in WAC_EXPOSURE_SCLK.items()
+                if name != absent}
+    assert exposure_sclk(CassiniISS.from_file(RAW_LABEL)) == expected
+
+
+def test_archive_wac_without_a_clock_kernel(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no clock kernel, the error that SPICE reports passes unchanged."""
+
+    remove_sclk_kernel(monkeypatch)
+    with pytest.raises(KeyError, match=re.escape('SPICE(KERNELVARNOTFOUND)')):
+        CassiniISS.from_file(RAW_LABEL)
 
 
 @pytest.mark.parametrize('product', ['W1882017443_1', 'W1882017443_1_CALIB'])

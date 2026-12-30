@@ -12,8 +12,8 @@ import julian
 import numpy as np
 import oops
 import pytest
-from conftest import (approx_time, TEST_FILES, FakeSpice, FakeSpiceDB, pds3_lines,
-                      write_table)
+from conftest import (approx_time, TEST_FILES, FakeSpice, FakeSpiceDB, exposure_sclk,
+                      pds3_lines, refuse_sclk, write_table)
 from filecache import FCPath
 from pdsparser import Pds3Label
 
@@ -928,6 +928,20 @@ HDAC_VALUES = {
 }
 
 
+# The clock readings of the exposures of FUV2017_001_03_49 and HDAC2017_001_01_32, which
+# the test clock reads as seconds TDB
+QUBE_EXPOSURE_SCLK = {
+    'exposure_start_sclk'  : '1/536514662.350',
+    'exposure_midtime_sclk': '1/536518758.287',
+    'exposure_end_sclk'    : '1/536522854.225',
+}
+HDAC_EXPOSURE_SCLK = {
+    'exposure_start_sclk'  : '1/536506391.278',
+    'exposure_midtime_sclk': '1/536506421.278',
+    'exposure_end_sclk'    : '1/536506451.278',
+}
+
+
 def uvis_index_row(product: str) -> Any:
     """The observation of the row of the cut-down COUVIS_0058 index for the named
     product."""
@@ -996,6 +1010,41 @@ def test_archive_uvis_hdac_dwell_time() -> None:
     tstart = julian.tdb_from_iso('2017-01-01T01:33:25.218')
     obs = uvis_index_row('HDAC2017_001_01_33')
     assert obs.time == approx_time((tstart, tstart + 3536 * 4.))
+
+
+@pytest.mark.parametrize(('label', 'expected'), [
+    (QUBE_LABEL, QUBE_EXPOSURE_SCLK),
+    (HDAC_LABEL, HDAC_EXPOSURE_SCLK),
+], ids=['qube', 'hdac'])
+@pytest.mark.parametrize('source', ['file', 'index'])
+def test_archive_uvis_exposure_sclk(label: pathlib.Path, expected: dict[str, str],
+                                    source: str) -> None:
+    """The label and the index row of each product give the clock at the start, middle
+    and end of its exposure."""
+
+    assert exposure_sclk(uvis_source(label, source)) == expected
+
+
+@pytest.mark.parametrize('absent', list(QUBE_EXPOSURE_SCLK))
+def test_archive_uvis_exposure_sclk_outside_the_clock_kernel(
+        monkeypatch: pytest.MonkeyPatch, absent: str) -> None:
+    """A time that the clock kernel does not cover leaves out its subfield alone."""
+
+    refuse_sclk(monkeypatch, QUBE_EXPOSURE_SCLK[absent])
+    expected = {name: count for (name, count) in QUBE_EXPOSURE_SCLK.items()
+                if name != absent}
+    assert exposure_sclk(CassiniUVIS.from_file(QUBE_LABEL)) == expected
+
+
+def test_archive_uvis_exposure_sclk_follows_a_time_shift() -> None:
+    """A time shift of 5 s moves each reading 5 s later."""
+
+    obs = CassiniUVIS.from_file(QUBE_LABEL, timeshift=(5., 'T'))
+    assert exposure_sclk(obs) == {
+        'exposure_start_sclk'  : '1/536514667.350',
+        'exposure_midtime_sclk': '1/536518763.287',
+        'exposure_end_sclk'    : '1/536522859.225',
+    }
 
 
 def test_archive_uvis_qube_data() -> None:

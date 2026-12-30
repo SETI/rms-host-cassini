@@ -63,8 +63,10 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   single observation in one first. What the instruments share lives in `oops/_cassini.py`:
   `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers `_cassini_obs_id_code()`
   and `_fix_cassini_ring_target()`, `_file_errors()`, the null handling of
-  `_without_nulls()`, the clock conversions, and `_label_dict()`, which gives a label's
-  dates and times as the text that the label writes. Keep them out of
+  `_without_nulls()`, the clock conversions, `_insert_exposure_sclk()`, which gives every
+  observation the `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`
+  subfields, and `_label_dict()`, which gives a label's dates and times as the text that
+  the label writes. Keep them out of
   `oops/__init__.py`, which the instrument modules can't import from without a circular
   import.
 - Times are given as the text that the label, the VICAR header or the index table

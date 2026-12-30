@@ -287,6 +287,51 @@ class FakeSpice:
     spice_frames: list[str] = field(default_factory=list)
 
 
+def fake_sce2s(code: int, et: float) -> str:
+    """The fake cspyce.sce2s: the time itself to the millisecond, as a count of
+    partition 1, spelled as cspyce spells a count, partition first; the inverse of the
+    fake scs2e."""
+
+    return f'1/{et:.3f}'
+
+
+def refuse_sclk(monkeypatch: pytest.MonkeyPatch, count: str) -> None:
+    """Make cspyce.sce2s raise ValueError, as SPICE does for a time outside every
+    partition of the clock kernel, for the time to which `fake_sce2s` gives `count`, and
+    give the fake count for every other time."""
+
+    def sce2s(code: int, et: float) -> str:
+        if fake_sce2s(code, et) == count:
+            raise ValueError('SPICE(VALUEOUTOFRANGE) -- Value outside of allowed range')
+        return fake_sce2s(code, et)
+
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+
+
+def remove_sclk_kernel(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make cspyce.sce2s raise KeyError for every time, as SPICE does when no clock kernel
+    is furnished."""
+
+    def sce2s(code: int, et: float) -> str:
+        raise KeyError('SPICE(KERNELVARNOTFOUND) -- The Variable Was not Found in the '
+                       'Kernel Pool.')
+
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+
+
+# The subfields that give the spacecraft clock at the start, middle and end of an
+# observation's exposure
+EXPOSURE_SCLK_NAMES = ('exposure_start_sclk', 'exposure_midtime_sclk',
+                       'exposure_end_sclk')
+
+
+def exposure_sclk(obs: Any) -> dict[str, Any]:
+    """The subfields of `EXPOSURE_SCLK_NAMES` that an observation has, by name."""
+
+    return {name: getattr(obs, name) for name in EXPOSURE_SCLK_NAMES
+            if name in obs.subfields}
+
+
 @pytest.fixture(autouse=True)
 def fake_spicedb(monkeypatch: pytest.MonkeyPatch) -> FakeSpiceDB:
     """Replace every spicedb function the package calls with a recording fake."""
@@ -331,13 +376,9 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
     def scs2e(code: int, sclk: str) -> float:
         return float(sclk)
 
-    # The inverse of scs2e, spelled as cspyce spells a count, partition first
-    def sce2s(code: int, et: float) -> str:
-        return f'1/{et:.3f}'
-
     monkeypatch.setattr(cspyce, 'str2et', julian.tdb_from_iso)
     monkeypatch.setattr(cspyce, 'scs2e', scs2e)
-    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+    monkeypatch.setattr(cspyce, 'sce2s', fake_sce2s)
     monkeypatch.setattr(cspyce, 'furnsh', furnsh)
     monkeypatch.setattr(oops.spice, 'load_leap_seconds', load_leap_seconds)
     monkeypatch.setattr(Body, 'define_solar_system', staticmethod(define_solar_system))

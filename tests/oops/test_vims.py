@@ -12,8 +12,8 @@ import julian
 import numpy as np
 import oops
 import pytest
-from conftest import (approx_time, TEST_FILES, FakeSpice, FakeSpiceDB, pds3_lines,
-                      write_table)
+from conftest import (approx_time, TEST_FILES, FakeSpice, FakeSpiceDB, exposure_sclk,
+                      pds3_lines, refuse_sclk, write_table)
 from filecache import FCPath
 from oops.host import HostFormatError, HostIndexError, WrongHostError
 from pdsparser import Pds3Label
@@ -1201,6 +1201,15 @@ CUBE_TIMES = {
 }
 
 
+# The clock readings of the exposure of each channel of v1880282410_1, which the test
+# clock reads as seconds TDB
+CUBE_EXPOSURE_SCLK = {
+    'exposure_start_sclk'  : '1/554859117.074',
+    'exposure_midtime_sclk': '1/554859141.327',
+    'exposure_end_sclk'    : '1/554859165.580',
+}
+
+
 def vims_index_row(name: str) -> Observations:
     """The (VIS, IR) observations of the row of the cut-down COVIMS_0093 index for the
     named label."""
@@ -1254,6 +1263,38 @@ def test_archive_vims_times(source: str) -> None:
     assert ir.time[0] == approx_time(tstart)
     assert ir.time[1] == pytest.approx(tstop, rel=0., abs=0.02)
     assert vis.time == ir.time
+
+
+@pytest.mark.parametrize('source', ['lbl', 'qub', 'index'])
+@pytest.mark.parametrize('channel', [0, 1], ids=['vis', 'ir'])
+def test_archive_vims_exposure_sclk(source: str, channel: int) -> None:
+    """The label, the cube and the index row of v1880282410_1 give the clock at the
+    start, middle and end of the exposure of each channel."""
+
+    assert exposure_sclk(cube_source(source)[channel]) == CUBE_EXPOSURE_SCLK
+
+
+@pytest.mark.parametrize('absent', list(CUBE_EXPOSURE_SCLK))
+def test_archive_vims_exposure_sclk_outside_the_clock_kernel(
+        monkeypatch: pytest.MonkeyPatch, absent: str) -> None:
+    """A time that the clock kernel does not cover leaves out its subfield alone."""
+
+    refuse_sclk(monkeypatch, CUBE_EXPOSURE_SCLK[absent])
+    expected = {name: count for (name, count) in CUBE_EXPOSURE_SCLK.items()
+                if name != absent}
+    (_, ir) = CassiniVIMS.from_file(CUBE_LABEL)
+    assert exposure_sclk(ir) == expected
+
+
+def test_archive_vims_exposure_sclk_follows_a_time_shift() -> None:
+    """A time shift of 5 s moves each reading 5 s later."""
+
+    (_, ir) = CassiniVIMS.from_file(CUBE_LABEL, timeshift=(5., 'T'))
+    assert exposure_sclk(ir) == {
+        'exposure_start_sclk'  : '1/554859122.074',
+        'exposure_midtime_sclk': '1/554859146.327',
+        'exposure_end_sclk'    : '1/554859170.580',
+    }
 
 
 def test_archive_vims_label_and_cube_give_one_array() -> None:

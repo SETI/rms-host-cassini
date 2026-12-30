@@ -23,9 +23,9 @@ from pdsparser import Pds3Label
 import oops
 from oops.host import HostFormatError, HostIndexError, WrongHostError
 from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
-                       _fix_cassini_ring_target, _label_dict, _metadata_subfields,
-                       _pds3_options_with_defaults, _tdb_from_sclk, _with_mission_phase,
-                       _without_nulls)
+                       _fix_cassini_ring_target, _insert_exposure_sclk, _label_dict,
+                       _metadata_subfields, _pds3_options_with_defaults, _tdb_from_sclk,
+                       _with_mission_phase, _without_nulls)
 
 __all__ = ['CassiniVIMS']
 
@@ -364,7 +364,13 @@ class CassiniVIMS(oops.Host):
             `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
             `spice_frame_is_frozen` (False); `label_target`, `observation_id`,
             `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` when the
-            label gives their items; `filepath`, `basename` and `image_url`, which
+            label gives their items; `exposure_start_sclk`, `exposure_midtime_sclk` and
+            `exposure_end_sclk`, the Cassini spacecraft clock at the start, the middle and
+            the end of the observation's exposure, after the `cadence` and `timeshift`
+            overrides, as the text that ``cspyce.sce2s`` gives, with the partition first,
+            such as "1/1467332655.026", each absent when the clock kernel does not cover
+            its time (these mark the exposure; the label's counts need not);
+            `filepath`, `basename` and `image_url`, which
             name the cube; `image_abspath` when the cube was read; `label_url`,
             `label_abspath` and `label_dict`, the parsed detached label, when it was
             read; `header_dict`, the parsed attached label of the cube, when `fileinfo`
@@ -562,6 +568,8 @@ class CassiniVIMS(oops.Host):
             entry of each column and MISSION_PHASE_NAME as the phase of the
             observation's start time in the host's table of mission phases, in upper
             case, which is left out if the time is in none of them.
+            `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk` come
+            from the observation's own times, as in :meth:`from_file`.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.
@@ -1043,6 +1051,7 @@ class CassiniVIMS(oops.Host):
                 oops.Host._set_path_attributes(obs, image_path, label_path)
 
                 obs.insert_subfields(subfields)
+                _insert_exposure_sclk(obs)
                 obs.insert_subfield('host', 'Cassini')
                 obs.insert_subfield('instrument', 'VIMS')
                 obs.insert_subfield('detector', detectors[k])
