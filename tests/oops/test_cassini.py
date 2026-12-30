@@ -25,7 +25,7 @@ from vicar import VicarError
 from host_cassini.oops import CassiniISS
 from host_cassini.oops._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
                                         _fix_cassini_ring_target, _is_null, _label_dict,
-                                        _metadata_subfields, _mission_phase,
+                                        _metadata_subfields,
                                         _pds3_options_with_defaults, _with_mission_phase,
                                         _without_nulls)
 
@@ -1056,7 +1056,7 @@ def test_label_dict_gives_the_sources_of_a_label_parsed_without_them() -> None:
 def phase_at(iso: str) -> str | None:
     """The mission phase of a UTC time given as ISO text."""
 
-    phase: str | None = _mission_phase(julian.tdb_from_iso(iso))
+    phase: str | None = _Cassini.mission_phase(julian.tdb_from_iso(iso))
     return phase
 
 
