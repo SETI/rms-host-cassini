@@ -1,6 +1,15 @@
 ##########################################################################################
 # host_cassini/oops/_cassini.py
 ##########################################################################################
+"""The Cassini mission support shared by the instrument hosts, and the label text reader.
+
+``_Cassini`` holds the mission's SPICE kernel handling: the kernels that it selects from
+the SPICE database month by month, the instrument kernels, and the list of kernels that
+apply to an observation; the mission phases; and the spacecraft clock, its conversions
+and the clock readings of an observation's exposure. The functions after it are what the
+ISS, UVIS and VIMS hosts share in reading their products and indexes, and ``_label_dict``
+and its helpers read a parsed PDS3 label with each date and time as the label writes it.
+"""
 
 import contextlib
 import datetime
@@ -37,6 +46,46 @@ _POINTING_SUBFIELDS = {
     'ck_sclk_id'           : _CK_SCLK_ID,
     'spice_frame_is_frozen': False,
 }
+
+# The mission phases, in the order that decides between them: the first range that
+# contains a time gives its phase, so each encounter day wins over the period around it.
+# A range includes its start and excludes its end, both at 00:00 UTC on the given day of
+# the year.
+_MISSION_PHASE_RANGES = (
+    ('VENUS 1 ENCOUNTER',         '1998-116', '1998-117'),
+    ('VENUS 2 ENCOUNTER',         '1999-175', '1999-176'),
+    ('EARTH ENCOUNTER',           '1999-230', '1999-231'),
+    ('JUPITER ENCOUNTER',         '2000-365', '2000-366'),
+    ('PHOEBE ENCOUNTER',          '2004-163', '2004-164'),
+    ('SATURN ORBIT INSERTION',    '2004-183', '2004-184'),
+    ('TITAN A ENCOUNTER',         '2004-300', '2004-301'),
+    ('TITAN B ENCOUNTER',         '2004-348', '2004-349'),
+    ('INTERPLANETARY CRUISE',     '1997-001', '1999-312'),
+    ('OUTER CRUISE',              '1999-312', '2002-189'),
+    ('SCIENCE CRUISE',            '2002-189', '2004-012'),
+    ('APPROACH SCIENCE',          '2004-012', '2004-163'),
+    ('TOUR PRE-HUYGENS',          '2004-163', '2004-359'),
+    ('HUYGENS PROBE SEPARATION',  '2004-359', '2004-360'),
+    ('HUYGENS DESCENT',           '2004-360', '2005-014'),
+    ('TITAN C HUYGENS',           '2005-014', '2005-015'),
+    ('TOUR (PRIME MISSION)',      '2005-015', '2008-183'),
+    ('EQUINOX MISSION (XM)',      '2008-183', '2010-273'),
+    ('SOLSTICE MISSION (XXM)',    '2010-273', '2020-001'),
+)
+
+# The same ranges as (name, first TDB second, TDB second after the last)
+_MISSION_PHASES = tuple((name, julian.tdb_from_iso(first + 'T00:00:00'),
+                         julian.tdb_from_iso(last + 'T00:00:00'))
+                        for (name, first, last) in _MISSION_PHASE_RANGES)
+
+# The observation code of an OBSERVATION_ID: its third element without the
+# trailing three digits
+_OBS_CODE_PATTERN = re.compile(r'(?:ISS|UVIS|VIMS)_\d\d\w\w\w_(.*?)\d\d\d_\w+$')
+
+# The number that the Cassini labels write for a value that was not determined. It is
+# missing only in the keywords that a host lists, where it cannot be a real value, such
+# as a temperature or a data rate; elsewhere, as in a position vector, -999 can be real.
+_FILL_VALUE = -999.
 
 
 class _Cassini:
@@ -469,6 +518,23 @@ class _Cassini:
                                       sc=_Cassini.SPACECRAFT_ID, bodies=bodies)
 
     @staticmethod
+    def mission_phase(tdb):
+        """The mission phase of a time.
+
+        Parameters:
+            tdb (float): The time in seconds TDB.
+
+        Returns:
+            str | None: The name of the first range of `_MISSION_PHASE_RANGES` that
+            includes the time; None if no range does.
+        """
+
+        for (name, first, last) in _MISSION_PHASES:
+            if first <= tdb < last:
+                return name
+        return None
+
+    @staticmethod
     def tdb_from_sclk(count):
         """The time in seconds TDB of a Cassini spacecraft clock count.
 
@@ -529,9 +595,6 @@ class _Cassini:
                     raise
                 continue
             obs.insert_subfield(name, sclk)
-
-
-_OBS_CODE_PATTERN = re.compile(r'(?:ISS|UVIS|VIMS)_\d\d\w\w\w_(.*?)\d\d\d_\w+$')
 
 
 def _cassini_obs_id_code(obs_id):
@@ -618,55 +681,6 @@ def _pds3_options_with_defaults(options):
     return options
 
 
-# The mission phases, in the order that decides between them: the first range that
-# contains a time gives its phase, so each encounter day wins over the period around it.
-# A range includes its start and excludes its end, both at 00:00 UTC on the given day of
-# the year.
-_MISSION_PHASE_RANGES = (
-    ('VENUS 1 ENCOUNTER',         '1998-116', '1998-117'),
-    ('VENUS 2 ENCOUNTER',         '1999-175', '1999-176'),
-    ('EARTH ENCOUNTER',           '1999-230', '1999-231'),
-    ('JUPITER ENCOUNTER',         '2000-365', '2000-366'),
-    ('PHOEBE ENCOUNTER',          '2004-163', '2004-164'),
-    ('SATURN ORBIT INSERTION',    '2004-183', '2004-184'),
-    ('TITAN A ENCOUNTER',         '2004-300', '2004-301'),
-    ('TITAN B ENCOUNTER',         '2004-348', '2004-349'),
-    ('INTERPLANETARY CRUISE',     '1997-001', '1999-312'),
-    ('OUTER CRUISE',              '1999-312', '2002-189'),
-    ('SCIENCE CRUISE',            '2002-189', '2004-012'),
-    ('APPROACH SCIENCE',          '2004-012', '2004-163'),
-    ('TOUR PRE-HUYGENS',          '2004-163', '2004-359'),
-    ('HUYGENS PROBE SEPARATION',  '2004-359', '2004-360'),
-    ('HUYGENS DESCENT',           '2004-360', '2005-014'),
-    ('TITAN C HUYGENS',           '2005-014', '2005-015'),
-    ('TOUR (PRIME MISSION)',      '2005-015', '2008-183'),
-    ('EQUINOX MISSION (XM)',      '2008-183', '2010-273'),
-    ('SOLSTICE MISSION (XXM)',    '2010-273', '2020-001'),
-)
-
-# The same ranges as (name, first TDB second, TDB second after the last)
-_MISSION_PHASES = tuple((name, julian.tdb_from_iso(first + 'T00:00:00'),
-                         julian.tdb_from_iso(last + 'T00:00:00'))
-                        for (name, first, last) in _MISSION_PHASE_RANGES)
-
-
-def _mission_phase(tstart):
-    """The mission phase of a time.
-
-    Parameters:
-        tstart (float): The start time of an observation in TDB seconds.
-
-    Returns:
-        str | None: The name of the first range of `_MISSION_PHASE_RANGES` that includes
-        the time; None if no range does.
-    """
-
-    for (name, first, last) in _MISSION_PHASES:
-        if first <= tstart < last:
-            return name
-    return None
-
-
 def _with_mission_phase(dict_, tstart):
     """A copy of an observation's metadata with the mission phase of its start time.
 
@@ -681,7 +695,7 @@ def _with_mission_phase(dict_, tstart):
     """
 
     result = dict(dict_)
-    phase = _mission_phase(tstart)
+    phase = _Cassini.mission_phase(tstart)
     if phase is None:
         result.pop('MISSION_PHASE_NAME', None)
     else:
@@ -712,16 +726,6 @@ def _metadata_subfields(meta):
         if item in meta:
             subfields[name] = meta[item]
     return subfields
-
-
-##########################################################################################
-# Reading labels and image files
-##########################################################################################
-
-# The number that the Cassini labels write for a value that was not determined. It is
-# missing only in the keywords that a host lists, where it cannot be a real value, such
-# as a temperature or a data rate; elsewhere, as in a position vector, -999 can be real.
-_FILL_VALUE = -999.
 
 
 @contextlib.contextmanager
@@ -828,9 +832,6 @@ def _without_nulls(dict_, fill_keys=frozenset()):
         result[key] = value
     return result
 
-##########################################################################################
-# Times
-##########################################################################################
 
 # The parts of the source text of a PDS3 sequence or set: a quoted string, a delimiter,
 # or the text between them, in which a unit such as <KM/(S*S)> is one part of its

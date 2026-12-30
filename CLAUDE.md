@@ -58,16 +58,18 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   time, and `oops/__init__.py` imports every instrument module. `Host.from_file()`
   dispatches through the registered hosts' `_detect_in_*` methods, so a host is invisible
   until `host_cassini.oops` (or its module) is imported.
-- The hosts apply the standard overrides through `oops.Host._apply_overrides()` and `select`
-  through `oops.Host._apply_select()`. `_apply_select()` needs a tuple, so UVIS wraps a
-  single observation in one first. What the instruments share lives in `oops/_cassini.py`:
-  `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers `_cassini_obs_id_code()`
-  and `_fix_cassini_ring_target()`, `_file_errors()`, the null handling of
-  `_without_nulls()`, and `_label_dict()`, which gives a label's dates and times as the
-  text that the label writes. Keep them out of `oops/__init__.py`, which the instrument
-  modules can't import from without a circular import. The clock conversions
-  `_Cassini.tdb_from_sclk()` and `_Cassini.sclk_from_tdb()` are methods of `_Cassini`, as
-  the clock functions of every host are methods of its mission class.
+- The hosts apply the standard overrides through `oops.Host._apply_overrides()` and
+  `select` through `oops.Host._apply_select()`. `_apply_select()` needs a tuple, so UVIS
+  wraps a single observation in one first. What the instruments share lives in
+  `oops/_cassini.py`: `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers
+  `_cassini_obs_id_code()` and `_fix_cassini_ring_target()`, `_file_errors()`, the null
+  handling of `_without_nulls()`, and `_label_dict()`, which gives a label's dates and
+  times as the text that the label writes. Keep them out of `oops/__init__.py`, which the
+  instrument modules can't import from without a circular import. The clock conversions
+  `_Cassini.tdb_from_sclk()` and `_Cassini.sclk_from_tdb()` and the mission phase lookup
+  `_Cassini.mission_phase()` are methods of `_Cassini`, as the clock and timeline
+  functions of every host are methods of its mission class. The module constants, the
+  mission phase table among them, precede the class.
 - `_Cassini.insert_exposure_sclk()`, called from each instrument as it builds an
   observation, inserts `exposure_start_sclk`, `exposure_midtime_sclk` and
   `exposure_end_sclk`: the text of `cspyce.sce2s(-82, t)` for `obs.time[0]`, `obs.midtime`
