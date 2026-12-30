@@ -188,6 +188,10 @@ subfields:
     than three digits after the point is padded on the right with zeros, and one
     without a point is followed by ``.000``.
 
+``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk``
+    The spacecraft clock at the start, the middle, and the end of the row's own
+    exposure, as for a file (see :doc:`user_guide_metadata`).
+
 ``filepath`` and ``basename``
     The row's ``VOLUME_ID`` and ``FILE_SPECIFICATION_NAME`` joined by a slash, as the
     tables give them, and the last part of that path. For ISS the path is that of the

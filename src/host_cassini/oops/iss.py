@@ -14,8 +14,7 @@ from vicar     import VicarImage, VicarLabel
 
 import oops
 from ._cassini import (_Cassini, _POINTING_SUBFIELDS, _file_errors,
-                       _fix_cassini_ring_target, _insert_exposure_sclk, _label_dict,
-                       _pds3_options_with_defaults, _sclk_from_tdb, _tdb_from_sclk,
+                       _fix_cassini_ring_target, _label_dict, _pds3_options_with_defaults,
                        _with_mission_phase, _without_nulls)
 
 __all__ = ['CassiniISS']
@@ -477,11 +476,11 @@ class CassiniISS(oops.Host):
               `observation_id`; and `spacecraft_clock_start_count` and
               `spacecraft_clock_stop_count`, each when the metadata gives its items.
             * `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`: the
-              Cassini spacecraft clock at the start, the middle and the end of the
-              observation's exposure, after the `cadence` and `timeshift` overrides, as
-              the text that ``cspyce.sce2s`` gives, with the partition first, such as
-              "1/1467332655.026"; each is absent when the clock kernel does not cover its
-              time. These mark the exposure; the label's counts need not.
+              spacecraft clock at the start, the middle and the end of the observation's
+              exposure, after any `cadence` or `timeshift` override, as the text that
+              ``cspyce.sce2s`` gives for each time, partition included, such as
+              "1/1467332655.026". Each is absent when the clock kernel does not cover its
+              time. These, not the label's counts, mark the exposure.
             * `dict`: the merged metadata, keyed by the PDS3 names, as described above,
               except that MISSION_PHASE_NAME is the phase of the observation's start
               time in the host's table of mission phases, in upper
@@ -515,6 +514,8 @@ class CassiniISS(oops.Host):
             oops.host.WrongHostError: If the file, or the VICAR header given, is not of a
                 Cassini ISS image; this includes a file whose name does not end in ".lbl"
                 and that is not a VICAR file. The message names the file.
+            KeyError | RuntimeError: If no spacecraft clock kernel is furnished; the
+                type depends on the error action of cspyce.
         """
 
         # The arguments are checked first, so that an invalid call leaves the host
@@ -669,7 +670,7 @@ class CassiniISS(oops.Host):
             right with zeros, as the labels give it, such as "1473199010.120" for
             "1473199010.12", and one with no point is followed by ".000".
             `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk` come
-            from the observation's own times, as in :meth:`from_file`.
+            from the observation's own exposure, as in :meth:`from_file`.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.
@@ -689,6 +690,8 @@ class CassiniISS(oops.Host):
             oops.host.PdsHostError: If the PDS3 label of the index or the supplement
                 cannot be parsed.
             oops.host.WrongHostError: If `filepath` is not a Cassini ISS index file.
+            KeyError | RuntimeError: During the iteration, if no spacecraft clock kernel
+                is furnished; the type depends on the error action of cspyce.
         """
 
         # The keyword `filter` shadows the built-in on purpose: it is the public
@@ -826,7 +829,7 @@ class CassiniISS(oops.Host):
         obs.insert_subfields(
             CassiniISS._get_subfields(_with_mission_phase(dict_, tstart)))
         obs.insert_subfields(_POINTING_SUBFIELDS)
-        _insert_exposure_sclk(obs)
+        _Cassini.insert_exposure_sclk(obs)
 
         # With a custom frame, pointing never came from a CK, so any CK that happens to be
         # furnished (e.g. the gapfill CKs loaded unconditionally by _Cassini.initialize())
@@ -1097,8 +1100,8 @@ class CassiniISS(oops.Host):
         if dict_.get('SHUTTER_STATE_ID') == 'DISABLED':
             dict_['SPACECRAFT_CLOCK_START_COUNT'] = stop
         else:
-            tdb = _tdb_from_sclk(stop) - dict_['EXPOSURE_DURATION'] / 1000.
-            dict_['SPACECRAFT_CLOCK_START_COUNT'] = _sclk_from_tdb(tdb)
+            tdb = _Cassini.tdb_from_sclk(stop) - dict_['EXPOSURE_DURATION'] / 1000.
+            dict_['SPACECRAFT_CLOCK_START_COUNT'] = _Cassini.sclk_from_tdb(tdb)
 
     @staticmethod
     def _pds3_dict_from_vicar(dict_):

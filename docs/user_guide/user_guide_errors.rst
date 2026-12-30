@@ -46,6 +46,11 @@ The ``from_file`` method of every host raises:
 :exc:`~oops.OopsTypeError`
     ``select``, or an item of a tuple, is not an int, slice, or string.
 
+:exc:`KeyError`
+    No spacecraft clock kernel is furnished, so that the spacecraft clock of the
+    exposure cannot be found (see :doc:`user_guide_metadata`). Under cspyce's
+    ``RUNTIME`` error action this error is a :exc:`RuntimeError` instead.
+
 :exc:`TypeError`
     A keyword argument is not one that the method accepts. This is Python's own error
     for an unexpected keyword argument.
@@ -150,7 +155,9 @@ the rows before it, and ends there:
     A table file does not exist, which the iteration finds when it starts.
 
 :exc:`KeyError`
-    A row lacks a column that the observation needs, or a column that ``filter`` lists.
+    A row lacks a column that the observation needs, or a column that ``filter`` lists, or
+    no spacecraft clock kernel is furnished. Under cspyce's ``RUNTIME`` error action the
+    missing clock kernel is a :exc:`RuntimeError` instead.
 
 :exc:`~oops.host.HostFormatError`
     The values of a UVIS or VIMS row cannot be used, for one of the reasons listed above

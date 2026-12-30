@@ -24,11 +24,10 @@ from vicar import VicarError
 
 from host_cassini.oops import CassiniISS
 from host_cassini.oops._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
-                                        _fix_cassini_ring_target, _insert_exposure_sclk,
-                                        _is_null, _label_dict, _metadata_subfields,
-                                        _mission_phase, _pds3_options_with_defaults,
-                                        _sclk_from_tdb, _tdb_from_sclk,
-                                        _with_mission_phase, _without_nulls)
+                                        _fix_cassini_ring_target, _is_null, _label_dict,
+                                        _metadata_subfields, _mission_phase,
+                                        _pds3_options_with_defaults, _with_mission_phase,
+                                        _without_nulls)
 
 ##########################################################################################
 # Mission constants
@@ -768,12 +767,12 @@ def test_tdb_from_sclk(monkeypatch: pytest.MonkeyPatch) -> None:
         return 12.5
 
     monkeypatch.setattr(cspyce, 'scs2e', scs2e)
-    assert _tdb_from_sclk('1294562649.000') == 12.5
+    assert _Cassini.tdb_from_sclk('1294562649.000') == 12.5
     assert calls == [(-82, '1294562649.000')]
 
 
 def test_sclk_from_tdb_drops_the_partition() -> None:
-    assert _sclk_from_tdb(1294562649.) == '1294562649.000'
+    assert _Cassini.sclk_from_tdb(1294562649.) == '1294562649.000'
 
 
 # The clock readings of the exposure from 100 to 102 s TDB
@@ -791,7 +790,7 @@ def exposure_snapshot(cadence: oops.Cadence | None = None) -> oops.observation.S
     obs = oops.observation.Snapshot(
         ('v', 'u'), cadence=cadence or oops.cadence.SnapCadence(100., 2.),
         fov=oops.fov.FlatFOV((0.001, 0.001), (4, 4)), path='SSB', frame='J2000')
-    _insert_exposure_sclk(obs)
+    _Cassini.insert_exposure_sclk(obs)
     return obs
 
 
@@ -812,7 +811,7 @@ def test_insert_exposure_sclk_reads_the_cassini_clock_at_float_times(
     obs = oops.observation.Pixel(
         ('t',), cadence=oops.cadence.Sequence(np.array([100., 101., 102.]), 1.),
         fov=oops.fov.FlatFOV((0.001, 0.001), (1, 1)), path='SSB', frame='J2000')
-    _insert_exposure_sclk(obs)
+    _Cassini.insert_exposure_sclk(obs)
     assert calls == [(-82, 100.), (-82, 101.5), (-82, 103.)]
     assert [type(et) for (_, et) in calls] == [float, float, float]
 

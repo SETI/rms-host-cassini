@@ -14,9 +14,9 @@ from pdsparser import Pds3Label
 
 import oops
 from oops.host import HostFormatError, HostIndexError
-from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
-                       _insert_exposure_sclk, _label_dict, _metadata_subfields,
-                       _pds3_options_with_defaults, _with_mission_phase, _without_nulls)
+from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors, _label_dict,
+                       _metadata_subfields, _pds3_options_with_defaults,
+                       _with_mission_phase, _without_nulls)
 
 __all__ = ['CassiniUVIS']
 
@@ -243,12 +243,12 @@ class CassiniUVIS(oops.Host):
             `label_target`, `observation_id`, `spacecraft_clock_start_count` and
             `spacecraft_clock_stop_count` when the label gives their items;
             `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`, the
-            Cassini spacecraft clock at the start, the middle and the end of the
-            observation's exposure, after the `cadence` and `timeshift` overrides, as the
-            text that ``cspyce.sce2s`` gives, with the partition first, such as
+            spacecraft clock at the start, the middle and the end of the observation's
+            exposure, after any `cadence` or `timeshift` override, as the text that
+            ``cspyce.sce2s`` gives for each time, partition included, such as
             "1/1467332655.026", each absent when the clock kernel does not cover its time
-            (these mark the exposure; the label's counts need not);
-            `filepath`, `basename` and `image_url`, which name the data file;
+            (these, not the label's counts, mark the exposure); `filepath`, `basename` and
+            `image_url`, which name the data file;
             `label_url` and `label_abspath`, which name the label; and `image_abspath`
             and `data`, unless `astrometry` is True. `label_dict` is the parsed label, as
             its parser gives it, and `dict` is the same without the values that PDS3
@@ -284,6 +284,8 @@ class CassiniUVIS(oops.Host):
                 such as the date 2005-02-30.
             oops.host.WrongHostError: If the file is not the label of a Cassini UVIS
                 product.
+            KeyError | RuntimeError: If no spacecraft clock kernel is furnished; the
+                type depends on the error action of cspyce.
         """
 
         # The options are checked first, so that an invalid call leaves the host
@@ -436,7 +438,7 @@ class CassiniUVIS(oops.Host):
             in the host's table of mission phases, in upper case, which
             is left out if the time is in none of them. `exposure_start_sclk`,
             `exposure_midtime_sclk` and `exposure_end_sclk` come from the observation's
-            own times, as in :meth:`from_file`.
+            own exposure, as in :meth:`from_file`.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.
@@ -455,6 +457,8 @@ class CassiniUVIS(oops.Host):
             oops.host.PdsHostError: If the PDS3 label of the index or the supplement
                 cannot be parsed.
             oops.host.WrongHostError: If `filepath` is not a Cassini UVIS index file.
+            KeyError | RuntimeError: During the iteration, if no spacecraft clock kernel
+                is furnished; the type depends on the error action of cspyce.
         """
 
         # The keyword `filter` shadows the built-in on purpose: it is the public
@@ -628,7 +632,7 @@ class CassiniUVIS(oops.Host):
         for obs in (result if isinstance(result, tuple) else (result,)):
             oops.Host._set_path_attributes(obs, image_path, label_path)
             obs.insert_subfields(subfields)
-            _insert_exposure_sclk(obs)
+            _Cassini.insert_exposure_sclk(obs)
 
         if select is None:
             return result
