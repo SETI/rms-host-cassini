@@ -684,23 +684,28 @@ def _insert_exposure_sclk(obs):
     observation as built, overrides included: the times ``obs.time[0]``, ``obs.midtime``
     and ``obs.time[1]``. Each is the text that ``cspyce.sce2s`` gives for its time, with
     the partition first, such as "1/1467332655.026". A subfield is left out when the
-    clock kernel does not cover its time, which ``cspyce.sce2s`` reports with a
-    ValueError; each of the three is decided on its own.
+    clock kernel does not cover its time, which ``cspyce.sce2s`` reports as
+    SPICE(VALUEOUTOFRANGE); each of the three is decided on its own.
 
     Parameters:
         obs (Observation): The observation, which receives the subfields.
 
     Raises:
-        KeyError: If no Cassini spacecraft clock kernel is furnished.
+        KeyError | RuntimeError: If no Cassini spacecraft clock kernel is furnished; the
+            type depends on the error action of cspyce.
     """
 
     (tstart, tstop) = obs.time
     for (name, tdb) in (('exposure_start_sclk'  , tstart),
                         ('exposure_midtime_sclk', obs.midtime),
                         ('exposure_end_sclk'    , tstop)):
+        # cspyce raises ValueError or RuntimeError, depending on its error action;
+        # only SPICE(VALUEOUTOFRANGE), a time outside every partition, is skipped
         try:
             sclk = cspyce.sce2s(_CASSINI_SCLK, float(tdb))
-        except ValueError:
+        except (ValueError, RuntimeError) as err:
+            if 'SPICE(VALUEOUTOFRANGE)' not in str(err):
+                raise
             continue
         obs.insert_subfield(name, sclk)
 
