@@ -10,10 +10,11 @@ from typing import Any
 import cspyce
 import julian
 import numpy as np
+import oops
 import pytest
 import spicedb
-from conftest import (FakeKernel, FakeSpice, FakeSpiceDB, kernel_for_months,
-                      tdb_in_month)
+from conftest import (FakeKernel, FakeSpice, FakeSpiceDB, exposure_sclk,
+                      kernel_for_months, refuse_sclk, remove_sclk_kernel, tdb_in_month)
 from filecache import FCPath
 from oops import OopsValueError
 from oops.body import Body
@@ -25,8 +26,7 @@ from host_cassini.oops import CassiniISS
 from host_cassini.oops._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
                                         _fix_cassini_ring_target, _is_null, _label_dict,
                                         _metadata_subfields, _mission_phase,
-                                        _pds3_options_with_defaults, _sclk_from_tdb,
-                                        _tdb_from_sclk, _with_mission_phase,
+                                        _pds3_options_with_defaults, _with_mission_phase,
                                         _without_nulls)
 
 ##########################################################################################
@@ -767,12 +767,109 @@ def test_tdb_from_sclk(monkeypatch: pytest.MonkeyPatch) -> None:
         return 12.5
 
     monkeypatch.setattr(cspyce, 'scs2e', scs2e)
-    assert _tdb_from_sclk('1294562649.000') == 12.5
+    assert _Cassini.tdb_from_sclk('1294562649.000') == 12.5
     assert calls == [(-82, '1294562649.000')]
 
 
 def test_sclk_from_tdb_drops_the_partition() -> None:
-    assert _sclk_from_tdb(1294562649.) == '1294562649.000'
+    assert _Cassini.sclk_from_tdb(1294562649.) == '1294562649.000'
+
+
+# The clock readings of the exposure from 100 to 102 s TDB
+EXPOSURE_SCLK = {
+    'exposure_start_sclk'  : '1/100.000',
+    'exposure_midtime_sclk': '1/101.000',
+    'exposure_end_sclk'    : '1/102.000',
+}
+
+
+def exposure_snapshot(cadence: oops.Cadence | None = None) -> oops.observation.Snapshot:
+    """A Snapshot of `cadence`, by default from 100 to 102 s TDB, with the clock readings
+    of its exposure inserted."""
+
+    obs = oops.observation.Snapshot(
+        ('v', 'u'), cadence=cadence or oops.cadence.SnapCadence(100., 2.),
+        fov=oops.fov.FlatFOV((0.001, 0.001), (4, 4)), path='SSB', frame='J2000')
+    _Cassini.insert_exposure_sclk(obs)
+    return obs
+
+
+def test_insert_exposure_sclk() -> None:
+    assert exposure_sclk(exposure_snapshot()) == EXPOSURE_SCLK
+
+
+def test_insert_exposure_sclk_reads_the_cassini_clock_at_float_times(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[int, Any]] = []
+
+    def sce2s(code: int, et: Any) -> str:
+        calls.append((code, et))
+        return '1/0.000'
+
+    # A Sequence cadence gives its times as NumPy floats
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+    obs = oops.observation.Pixel(
+        ('t',), cadence=oops.cadence.Sequence(np.array([100., 101., 102.]), 1.),
+        fov=oops.fov.FlatFOV((0.001, 0.001), (1, 1)), path='SSB', frame='J2000')
+    _Cassini.insert_exposure_sclk(obs)
+    assert calls == [(-82, 100.), (-82, 101.5), (-82, 103.)]
+    assert [type(et) for (_, et) in calls] == [float, float, float]
+
+
+def test_insert_exposure_sclk_follows_a_time_shift() -> None:
+    cadence = oops.cadence.TimeShift(5., oops.cadence.SnapCadence(100., 2.))
+    assert exposure_sclk(exposure_snapshot(cadence)) == {
+        'exposure_start_sclk'  : '1/105.000',
+        'exposure_midtime_sclk': '1/106.000',
+        'exposure_end_sclk'    : '1/107.000',
+    }
+
+
+@pytest.mark.parametrize('absent', list(EXPOSURE_SCLK))
+def test_insert_exposure_sclk_leaves_out_a_time_the_kernel_does_not_cover(
+        monkeypatch: pytest.MonkeyPatch, absent: str) -> None:
+    refuse_sclk(monkeypatch, EXPOSURE_SCLK[absent])
+    expected = {name: count for (name, count) in EXPOSURE_SCLK.items() if name != absent}
+    assert exposure_sclk(exposure_snapshot()) == expected
+
+
+def test_insert_exposure_sclk_without_a_clock_kernel(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    remove_sclk_kernel(monkeypatch)
+    with pytest.raises(KeyError, match=re.escape('SPICE(KERNELVARNOTFOUND)')):
+        exposure_snapshot()
+
+
+def test_insert_exposure_sclk_leaves_out_an_uncovered_time_under_runtime(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Under cspyce's RUNTIME error action, sce2s raises RuntimeError with
+    SPICE(VALUEOUTOFRANGE) for a time the clock does not cover, and the subfield is left
+    out."""
+
+    def sce2s(sclk_id: int, tdb: float) -> str:
+        raise RuntimeError('SPICE(VALUEOUTOFRANGE) -- sce2s -- Invalid value of ET.')
+
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+    obs = exposure_snapshot()
+    assert sorted(key for key in obs.subfields if key.endswith('_sclk')
+                  and key.startswith('exposure_')) == []
+
+
+@pytest.mark.parametrize(('error', 'pattern'), [
+    (RuntimeError('SPICE(KERNELVARNOTFOUND) -- sce2s'), r'SPICE\(KERNELVARNOTFOUND\)'),
+    (ValueError('SPICE(NOTINPART) -- sce2s'), r'SPICE\(NOTINPART\)'),
+])
+def test_insert_exposure_sclk_raises_any_other_clock_error(
+        monkeypatch: pytest.MonkeyPatch, error: Exception, pattern: str) -> None:
+    """A clock error other than SPICE(VALUEOUTOFRANGE), such as a missing clock kernel
+    under the RUNTIME error action, is raised."""
+
+    def sce2s(sclk_id: int, tdb: float) -> str:
+        raise error
+
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+    with pytest.raises(type(error), match=pattern):
+        exposure_snapshot()
 
 ##########################################################################################
 # Reading labels and image files

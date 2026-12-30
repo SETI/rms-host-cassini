@@ -63,10 +63,20 @@ the two published `.pyi` stubs and `stubtest` apply here to the stubs described 
   single observation in one first. What the instruments share lives in `oops/_cassini.py`:
   `_pds3_options_with_defaults()`, the OBSERVATION_ID helpers `_cassini_obs_id_code()`
   and `_fix_cassini_ring_target()`, `_file_errors()`, the null handling of
-  `_without_nulls()`, the clock conversions, and `_label_dict()`, which gives a label's
-  dates and times as the text that the label writes. Keep them out of
-  `oops/__init__.py`, which the instrument modules can't import from without a circular
-  import.
+  `_without_nulls()`, and `_label_dict()`, which gives a label's dates and times as the
+  text that the label writes. Keep them out of `oops/__init__.py`, which the instrument
+  modules can't import from without a circular import. The clock conversions
+  `_Cassini.tdb_from_sclk()` and `_Cassini.sclk_from_tdb()` are methods of `_Cassini`, as
+  the clock functions of every host are methods of its mission class.
+- `_Cassini.insert_exposure_sclk()`, called from each instrument as it builds an
+  observation, inserts `exposure_start_sclk`, `exposure_midtime_sclk` and
+  `exposure_end_sclk`: the text of `cspyce.sce2s(-82, t)` for `obs.time[0]`, `obs.midtime`
+  and `obs.time[1]` of the observation as built, so they follow a `cadence` or `timeshift`
+  override. A subfield is left out only where `sce2s` reports `SPICE(VALUEOUTOFRANGE)` (a
+  time outside the clock's partitions), as `ValueError` or `RuntimeError` depending on
+  cspyce's error action. Every other clock error propagates, such as a missing clock
+  kernel (`KeyError`, or `RuntimeError` under the RUNTIME action).
+  `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` stay the label's text.
 - Times are given as the text that the label, the VICAR header or the index table
   writes, never as a `datetime`. A product label is read with `sources=True` for that
   text, and `_label_dict()` drops the `_source` entries unless the caller asked for them.

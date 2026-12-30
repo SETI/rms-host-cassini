@@ -25,15 +25,16 @@ from oops.body import Body
 _PDS3_OPTIONS = frozenset(inspect.signature(Pds3Label).parameters) - {'label'}
 _PDS3_METHODS = ('strict', 'loose', 'compound', 'fast')
 
-# The NAIF ID of the Cassini spacecraft clock
-_CASSINI_SCLK = -82
+# The NAIF ID of the Cassini spacecraft clock, against which the C kernels tabulate
+# the pointing
+_CK_SCLK_ID = -82
 
 # The subfields that every Cassini observation carries about its pointing: the C kernels
 # tabulate it for the spacecraft, -82000 (CASSINI_SC_COORD), against the Cassini clock,
 # and every instrument frame is a frame chain from SPICE, never a frozen C-matrix.
 _POINTING_SUBFIELDS = {
     'ck_object_id'         : -82000,
-    'ck_sclk_id'           : _CASSINI_SCLK,
+    'ck_sclk_id'           : _CK_SCLK_ID,
     'spice_frame_is_frozen': False,
 }
 
@@ -42,6 +43,7 @@ class _Cassini:
     """An instance-free class to hold Cassini-specific parameters.
 
     Attributes:
+        SPACECRAFT_ID (int): The NAIF ID of the Cassini spacecraft.
         TOUR (int): A rough time in seconds TDB dividing the Jupiter flyby from the
             Saturn tour; observations before it are treated as Jupiter observations.
         START_TIME (str): The start of the mission as an ISO date.
@@ -72,6 +74,7 @@ class _Cassini:
         initialized (bool): True after :meth:`initialize` has been called.
     """
 
+    SPACECRAFT_ID = -82
     TOUR = (2003 - 2000) * 365 * 86400      # Rough ET dividing Saturn from Jupiter
     START_TIME = '1997-10-01'
     STOP_TIME  = '2017-10-01'
@@ -163,6 +166,7 @@ class _Cassini:
         spicedb.open_db()
         try:
             span = (_Cassini.START_TIME, _Cassini.STOP_TIME)
+            sc = _Cassini.SPACECRAFT_ID
             spk = spk.upper()
             if spk == 'NONE':
 
@@ -170,7 +174,7 @@ class _Cassini:
                 _Cassini.initialize_kernels([], _Cassini.SPK_LIST)
                 _Cassini.SPK_LOADED = np.ones(_Cassini.MONTHS, dtype='bool')
             else:
-                kernels = spicedb.select_spk(-82, name='CAS-SPK-' + spk,
+                kernels = spicedb.select_spk(sc, name='CAS-SPK-' + spk,
                                              time=span, asof=asof)
                 _Cassini.SPK_KERNELS = kernels
                 _Cassini.initialize_kernels(kernels, _Cassini.SPK_LIST)
@@ -182,7 +186,7 @@ class _Cassini:
                 _Cassini.initialize_kernels([], _Cassini.CK_LIST)
                 _Cassini.CK_LOADED = np.ones(_Cassini.MONTHS, dtype='bool')
             else:
-                kernels = spicedb.select_ck(-82, name='CAS-CK-' + ck,
+                kernels = spicedb.select_ck(sc, name='CAS-CK-' + ck,
                                             time=span, asof=asof)
 
                 # The cruise C kernels and the reconstructed C kernels of the Jupiter
@@ -190,10 +194,10 @@ class _Cassini:
                 # reconstructed pointing, furnished after them, takes precedence where
                 # both cover a time, as late in 2003.
                 if ck == 'RECONSTRUCTED':
-                    kernels = (spicedb.select_ck(-82, name='CAS-CK-CRUISE',
+                    kernels = (spicedb.select_ck(sc, name='CAS-CK-CRUISE',
                                                  time=span, asof=asof)
                                + kernels
-                               + spicedb.select_ck(-82, name='CAS-CK-JUP',
+                               + spicedb.select_ck(sc, name='CAS-CK-JUP',
                                                    time=span, asof=asof))
 
                 _Cassini.CK_KERNELS = kernels
@@ -201,7 +205,7 @@ class _Cassini:
 
             # Load extra kernels if necessary
             if gapfill and ck not in ('PREDICTED', 'NONE'):
-                spicedb.furnish_kernels(spicedb.select_ck(-82, name='CAS-CK-GAPFILL',
+                spicedb.furnish_kernels(spicedb.select_ck(sc, name='CAS-CK-GAPFILL',
                                                           asof=asof))
         finally:
             spicedb.close_db()
@@ -387,7 +391,7 @@ class _Cassini:
 
         # Furnish instruments and frames
         spicedb.open_db()
-        _ = spicedb.furnish_inst(-82, inst=instruments, asof=asof)
+        _ = spicedb.furnish_inst(_Cassini.SPACECRAFT_ID, inst=instruments, asof=asof)
         spicedb.close_db()
 
         _Cassini.loaded_instruments += instruments
@@ -461,8 +465,70 @@ class _Cassini:
 
         # spicedb compares times in seconds TAI
         time_tai = tuple(julian.tai_from_tdb(t) for t in time)
-        return spicedb.used_basenames(types=types, time=time_tai, inst=inst, sc=-82,
-                                      bodies=bodies)
+        return spicedb.used_basenames(types=types, time=time_tai, inst=inst,
+                                      sc=_Cassini.SPACECRAFT_ID, bodies=bodies)
+
+    @staticmethod
+    def tdb_from_sclk(count):
+        """The time in seconds TDB of a Cassini spacecraft clock count.
+
+        Parameters:
+            count (str): The clock count, such as "1294562649.000"; the digits after
+                the point count 1/256 s ticks.
+
+        Returns:
+            float: The time in seconds TDB, from the Cassini spacecraft clock kernel.
+        """
+
+        return cspyce.scs2e(_Cassini.SPACECRAFT_ID, count)
+
+    @staticmethod
+    def sclk_from_tdb(tdb):
+        """The Cassini spacecraft clock count of a time, without its partition.
+
+        Parameters:
+            tdb (float): The time in seconds TDB.
+
+        Returns:
+            str: The clock count, such as "1294562649.000", from the Cassini
+            spacecraft clock kernel.
+        """
+
+        return cspyce.sce2s(_Cassini.SPACECRAFT_ID, tdb).rpartition('/')[2]
+
+    @staticmethod
+    def insert_exposure_sclk(obs):
+        """Insert the spacecraft clock readings of an observation's exposure.
+
+        The subfields `exposure_start_sclk`, `exposure_midtime_sclk` and
+        `exposure_end_sclk` are the spacecraft clock at ``obs.time[0]``, ``obs.midtime``
+        and ``obs.time[1]``, the start, the middle and the end of the observation as
+        built, after any `cadence` or `timeshift` override. Each is the text that
+        ``cspyce.sce2s`` gives for its time with the Cassini spacecraft clock, -82,
+        partition included, such as "1/1467332655.026". A subfield is left out when the
+        clock kernel does not cover its time, which ``cspyce.sce2s`` reports as
+        SPICE(VALUEOUTOFRANGE); each of the three is decided on its own.
+
+        Parameters:
+            obs (oops.Observation): The observation, which is given the subfields.
+
+        Raises:
+            KeyError | RuntimeError: If no spacecraft clock kernel is furnished; the
+                type depends on the error action of cspyce.
+        """
+
+        for (name, tdb) in (('exposure_start_sclk'  , obs.time[0]),
+                            ('exposure_midtime_sclk', obs.midtime),
+                            ('exposure_end_sclk'    , obs.time[1])):
+            # cspyce raises ValueError or RuntimeError, depending on its error action;
+            # only SPICE(VALUEOUTOFRANGE), a time outside every partition, is skipped
+            try:
+                sclk = cspyce.sce2s(_Cassini.SPACECRAFT_ID, float(tdb))
+            except (ValueError, RuntimeError) as err:
+                if 'SPICE(VALUEOUTOFRANGE)' not in str(err):
+                    raise
+                continue
+            obs.insert_subfield(name, sclk)
 
 
 _OBS_CODE_PATTERN = re.compile(r'(?:ISS|UVIS|VIMS)_\d\d\w\w\w_(.*?)\d\d\d_\w+$')
@@ -647,33 +713,6 @@ def _metadata_subfields(meta):
             subfields[name] = meta[item]
     return subfields
 
-
-def _tdb_from_sclk(count):
-    """The time in seconds TDB of a Cassini spacecraft clock count.
-
-    Parameters:
-        count (str): The clock count, such as "1294562649.000"; the digits after the
-            point count 1/256 s ticks.
-
-    Returns:
-        float: The time in seconds TDB, from the Cassini spacecraft clock kernel.
-    """
-
-    return cspyce.scs2e(_CASSINI_SCLK, count)
-
-
-def _sclk_from_tdb(tdb):
-    """The Cassini spacecraft clock count of a time, without its partition.
-
-    Parameters:
-        tdb (float): The time in seconds TDB.
-
-    Returns:
-        str: The clock count, such as "1294562649.000", from the Cassini spacecraft clock
-        kernel.
-    """
-
-    return cspyce.sce2s(_CASSINI_SCLK, tdb).rpartition('/')[2]
 
 ##########################################################################################
 # Reading labels and image files

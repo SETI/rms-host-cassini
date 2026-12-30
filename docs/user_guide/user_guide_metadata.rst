@@ -255,6 +255,8 @@ is absent.
    * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
      - ``SPACECRAFT_CLOCK_START_COUNT`` and ``SPACECRAFT_CLOCK_STOP_COUNT``, described
        below.
+   * - ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk``
+     - The spacecraft clock at the observation's start, middle, and end, described below.
    * - ``spice_kernels``
      - The basenames of the furnished SPICE kernels that apply to the observation: those
        of the spacecraft and the instrument, and of the planet and its moons (see
@@ -342,3 +344,26 @@ give the counts of the cube, which mark the opening and the closing of the IR sh
 so for the VIS observation they need not be the start and the end of its exposures. The host computes the counts of the early
 cruise images, whose labels give a wrong start count (see
 :doc:`user_guide_appendix_cruise`).
+
+The spacecraft clock of the exposure
+====================================
+
+``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk`` are the
+spacecraft clock at the observation's start, middle, and end, at its times as built, from
+its :attr:`~oops.Observation.time` and :attr:`~oops.Observation.midtime`, after any
+``cadence`` or ``timeshift`` override. For an ISS Snapshot these are the start, the
+middle, and the end of its one exposure; a UVIS or VIMS observation can hold many
+exposures separated by delays, so that its middle can fall between two of them. Each is
+the text that cspyce's ``sce2s`` gives for that time in seconds TDB with the Cassini
+spacecraft clock, -82, unchanged and with its partition, such as ``1/1467332655.026``.
+These three, not the label's counts, mark the exposure. The label's counts need not mark
+it, as for the VIS observation of a VIMS cube.
+
+A subfield is absent when the clock kernel does not cover its time, that is, when the
+time falls outside every partition of the clock, and each of the three is decided on its
+own. If no clock kernel is furnished, building the observation raises SPICE's
+``KERNELVARNOTFOUND`` error: a :exc:`KeyError` under cspyce's default error action, or a
+:exc:`RuntimeError` under its ``RUNTIME`` action. An observation from an index row has
+the same three subfields, for its own exposure (see :doc:`user_guide_index`). These
+subfields are optional for a caller: the host of a mission without a spacecraft clock
+gives none of them.

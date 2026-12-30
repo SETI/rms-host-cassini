@@ -24,8 +24,7 @@ import oops
 from oops.host import HostFormatError, HostIndexError, WrongHostError
 from ._cassini import (_Cassini, _cassini_obs_id_code, _file_errors,
                        _fix_cassini_ring_target, _label_dict, _metadata_subfields,
-                       _pds3_options_with_defaults, _tdb_from_sclk, _with_mission_phase,
-                       _without_nulls)
+                       _pds3_options_with_defaults, _with_mission_phase, _without_nulls)
 
 __all__ = ['CassiniVIMS']
 
@@ -360,26 +359,30 @@ class CassiniVIMS(oops.Host):
             `sampling`, `spice_kernels` (the basenames of the furnished SPICE kernels that
             apply to the observation, with no C kernel when `frame` is given),
             `spice_to_frame` (the identity, because the observation's frame is the SPICE
-            frame itself), `spice_frame_name`,
-            `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
-            `spice_frame_is_frozen` (False); `label_target`, `observation_id`,
-            `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` when the
-            label gives their items; `filepath`, `basename` and `image_url`, which
-            name the cube; `image_abspath` when the cube was read; `label_url`,
-            `label_abspath` and `label_dict`, the parsed detached label, when it was
-            read; `header_dict`, the parsed attached label of the cube, when `fileinfo`
-            is the cube; and `data` unless `astrometry` is True. `label_dict` and
-            `header_dict` are as the parser gives them. `dict` is whichever of them was
-            read, in a standard form, without the values that PDS3 writes for no value
-            ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---" or the empty
-            string), each of which is left out, or None in a list, and with
-            MISSION_PHASE_NAME as the phase of the observation's start time in the
-            host's table of mission phases, in upper case, which is left out if the
-            time is in none of them. In that form, the cube's description is under both
-            "QUBE" and "SPECTRAL_QUBE", the items of a
-            cube's own label that do not describe its structure are also at the top
-            level, and a detached label also holds the items of the VIMS format files,
-            such as CORE_NAME.
+            frame itself), `spice_frame_name`, `spice_frame_id`, `ck_object_id` (-82000),
+            `ck_sclk_id` (-82) and `spice_frame_is_frozen` (False); `label_target`,
+            `observation_id`, `spacecraft_clock_start_count` and
+            `spacecraft_clock_stop_count` when the label gives their items;
+            `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`, the
+            spacecraft clock at the observation's start, middle and end, its times
+            `time[0]`, `midtime` and `time[1]`, after any `cadence` or `timeshift`
+            override, as the text that ``cspyce.sce2s`` gives for each time, partition
+            included, such as "1/1467332655.026", each absent when the clock kernel does
+            not cover its time (these, not the label's counts, mark the exposure);
+            `filepath`, `basename` and `image_url`, which name the cube; `image_abspath`
+            when the cube was read; `label_url`, `label_abspath` and `label_dict`, the
+            parsed detached label, when it was read; `header_dict`, the parsed attached
+            label of the cube, when `fileinfo` is the cube; and `data` unless `astrometry`
+            is True. `label_dict` and `header_dict` are as the parser gives them. `dict`
+            is whichever of them was read, in a standard form, without the values that
+            PDS3 writes for no value ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE",
+            "---" or the empty string), each of which is left out, or None in a list, and
+            with MISSION_PHASE_NAME as the phase of the observation's start time in the
+            host's table of mission phases, in upper case, which is left out if the time
+            is in none of them. In that form, the cube's description is under both "QUBE"
+            and "SPECTRAL_QUBE", the items of a cube's own label that do not describe its
+            structure are also at the top level, and a detached label also holds the items
+            of the VIMS format files, such as CORE_NAME.
 
             Every date and time in `label_dict`, `header_dict` and `dict`, within an
             object or a list too, is the text that the label writes, character for
@@ -403,6 +406,8 @@ class CassiniVIMS(oops.Host):
                 that the PDS3 label parser does not accept or an invalid method; if the
                 parser cannot convert a value in the label, such as the date 2005-02-30.
             oops.host.WrongHostError: If the file is not a Cassini VIMS file.
+            KeyError | RuntimeError: If no spacecraft clock kernel is furnished; the
+                type depends on the error action of cspyce.
         """
 
         # The options are checked first, so that an invalid call leaves the host
@@ -557,11 +562,13 @@ class CassiniVIMS(oops.Host):
             tuple of observations chosen by `select`. Each observation has the subfields
             of :meth:`from_file` with `astrometry` True, except `label_dict` and the file
             subfields: `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME
-            joined by "/", relative to the root of the volumes, and `basename` is the
-            file name. `dict` is the merged row as the tables give it, with the "_mask"
-            entry of each column and MISSION_PHASE_NAME as the phase of the
-            observation's start time in the host's table of mission phases, in upper
-            case, which is left out if the time is in none of them.
+            joined by "/", relative to the root of the volumes, and `basename` is the file
+            name. `dict` is the merged row as the tables give it, with the "_mask" entry
+            of each column and MISSION_PHASE_NAME as the phase of the observation's start
+            time in the host's table of mission phases, in upper case, which is left out
+            if the time is in none of them. `exposure_start_sclk`, `exposure_midtime_sclk`
+            and `exposure_end_sclk` come from the observation's own times, as in
+            :meth:`from_file`.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.
@@ -579,6 +586,8 @@ class CassiniVIMS(oops.Host):
             oops.host.PdsHostError: If the PDS3 label of the index or the supplement
                 cannot be parsed.
             oops.host.WrongHostError: If `filepath` is not a Cassini VIMS index file.
+            KeyError | RuntimeError: During the iteration, if no spacecraft clock kernel
+                is furnished; the type depends on the error action of cspyce.
         """
 
         # The keyword `filter` shadows the built-in on purpose: it is the public
@@ -1043,6 +1052,7 @@ class CassiniVIMS(oops.Host):
                 oops.Host._set_path_attributes(obs, image_path, label_path)
 
                 obs.insert_subfields(subfields)
+                _Cassini.insert_exposure_sclk(obs)
                 obs.insert_subfield('host', 'Cassini')
                 obs.insert_subfield('instrument', 'VIMS')
                 obs.insert_subfield('detector', detectors[k])
@@ -1258,7 +1268,7 @@ class CassiniVIMS(oops.Host):
 
         # Read as ticks, the fraction would make a cube start seconds late
         whole = int(np.floor(sclock))
-        return _tdb_from_sclk(f'{whole}.000') + (float(sclock) - whole)
+        return _Cassini.tdb_from_sclk(f'{whole}.000') + (float(sclock) - whole)
 
     @staticmethod
     def meshgrid_and_times(obs, *, oversample=6, extend=1.5):

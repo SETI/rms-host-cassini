@@ -235,22 +235,26 @@ class CassiniUVIS(oops.Host):
             `detector`, `product_type`, `line_window`, `line_bin`, `band_window`,
             `band_bin`, `samples`, `spice_kernels` (the basenames of the furnished SPICE
             kernels that apply to the observation, with no C kernel when `frame` is
-            given), `spice_to_frame` (the identity, because the observation's frame is
-            the SPICE frame itself),
-            `spice_frame_name`, `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id`
-            (-82) and
-            `spice_frame_is_frozen` (False); `sampling` unless it is a TIME_SERIES;
-            `label_target`, `observation_id`, `spacecraft_clock_start_count` and
-            `spacecraft_clock_stop_count` when the label gives their items;
-            `filepath`, `basename` and `image_url`, which name the data file;
-            `label_url` and `label_abspath`, which name the label; and `image_abspath`
-            and `data`, unless `astrometry` is True. `label_dict` is the parsed label, as
-            its parser gives it, and `dict` is the same without the values that PDS3
-            writes for no value ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---"
-            or the empty string), each of which is left out, or None in a list, and with
-            MISSION_PHASE_NAME as the phase of the observation's start time in the
-            host's table of mission phases, in upper case, which is left out if the
-            time is in none of them.
+            given), `spice_to_frame` (the identity, because the observation's frame is the
+            SPICE frame itself), `spice_frame_name`, `spice_frame_id`, `ck_object_id`
+            (-82000), `ck_sclk_id` (-82) and `spice_frame_is_frozen` (False); `sampling`
+            unless it is a TIME_SERIES; `label_target`, `observation_id`,
+            `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` when the
+            label gives their items; `exposure_start_sclk`, `exposure_midtime_sclk` and
+            `exposure_end_sclk`, the spacecraft clock at the observation's start, middle
+            and end, its times `time[0]`, `midtime` and `time[1]`, after any `cadence` or
+            `timeshift` override, as the text that ``cspyce.sce2s`` gives for each time,
+            partition included, such as "1/1467332655.026", each absent when the clock
+            kernel does not cover its time (these, not the label's counts, mark the
+            exposure); `filepath`, `basename` and `image_url`, which name the data file;
+            `label_url` and `label_abspath`, which name the label; and `image_abspath` and
+            `data`, unless `astrometry` is True. `label_dict` is the parsed label, as its
+            parser gives it, and `dict` is the same without the values that PDS3 writes
+            for no value ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---" or the
+            empty string), each of which is left out, or None in a list, and with
+            MISSION_PHASE_NAME as the phase of the observation's start time in the host's
+            table of mission phases, in upper case, which is left out if the time is in
+            none of them.
 
             Every date and time in `label_dict` and `dict` is the text that the label
             writes, character for character, such as "2017-001T03:49:53.166" or
@@ -278,6 +282,8 @@ class CassiniUVIS(oops.Host):
                 such as the date 2005-02-30.
             oops.host.WrongHostError: If the file is not the label of a Cassini UVIS
                 product.
+            KeyError | RuntimeError: If no spacecraft clock kernel is furnished; the
+                type depends on the error action of cspyce.
         """
 
         # The options are checked first, so that an invalid call leaves the host
@@ -425,10 +431,12 @@ class CassiniUVIS(oops.Host):
             with `astrometry` True, except `label_dict` and the file subfields:
             `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME joined by "/",
             relative to the root of the volumes, and `basename` is the file name. `dict`
-            is the merged row as the tables give it, with the "_mask" entry of each
-            column and MISSION_PHASE_NAME as the phase of the observation's start time
-            in the host's table of mission phases, in upper case, which
-            is left out if the time is in none of them.
+            is the merged row as the tables give it, with the "_mask" entry of each column
+            and MISSION_PHASE_NAME as the phase of the observation's start time in the
+            host's table of mission phases, in upper case, which is left out if the time
+            is in none of them. `exposure_start_sclk`, `exposure_midtime_sclk` and
+            `exposure_end_sclk` come from the observation's own times, as in
+            :meth:`from_file`.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.
@@ -447,6 +455,8 @@ class CassiniUVIS(oops.Host):
             oops.host.PdsHostError: If the PDS3 label of the index or the supplement
                 cannot be parsed.
             oops.host.WrongHostError: If `filepath` is not a Cassini UVIS index file.
+            KeyError | RuntimeError: During the iteration, if no spacecraft clock kernel
+                is furnished; the type depends on the error action of cspyce.
         """
 
         # The keyword `filter` shadows the built-in on purpose: it is the public
@@ -620,6 +630,7 @@ class CassiniUVIS(oops.Host):
         for obs in (result if isinstance(result, tuple) else (result,)):
             oops.Host._set_path_attributes(obs, image_path, label_path)
             obs.insert_subfields(subfields)
+            _Cassini.insert_exposure_sclk(obs)
 
         if select is None:
             return result
