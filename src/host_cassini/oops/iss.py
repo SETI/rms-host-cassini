@@ -476,11 +476,11 @@ class CassiniISS(oops.Host):
               `observation_id`; and `spacecraft_clock_start_count` and
               `spacecraft_clock_stop_count`, each when the metadata gives its items.
             * `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`: the
-              spacecraft clock at the start, the middle and the end of the observation's
-              exposure, after any `cadence` or `timeshift` override, as the text that
-              ``cspyce.sce2s`` gives for each time, partition included, such as
-              "1/1467332655.026". Each is absent when the clock kernel does not cover its
-              time. These, not the label's counts, mark the exposure.
+              spacecraft clock at the observation's start, middle and end, its times
+              `time[0]`, `midtime` and `time[1]`, after any `cadence` or `timeshift`
+              override, as the text that ``cspyce.sce2s`` gives for each time, partition
+              included, such as "1/1467332655.026". Each is absent when the clock kernel
+              does not cover its time. These, not the label's counts, mark the exposure.
             * `dict`: the merged metadata, keyed by the PDS3 names, as described above,
               except that MISSION_PHASE_NAME is the phase of the observation's start
               time in the host's table of mission phases, in upper
@@ -660,17 +660,17 @@ class CassiniISS(oops.Host):
             collections.abc.Iterator[Snapshot | tuple[Snapshot, ...]]: One observation, or
             what `select` chooses, for every filtered row of the index, in index order.
             Each has the subfields of :meth:`from_file` that the row gives, except the
-            file subfields: `filepath` is the row's VOLUME_ID and
-            FILE_SPECIFICATION_NAME joined by "/", relative to the root of the volumes,
-            and `basename` is the file name. `dict` is the row as the table gives it,
-            with the "_mask" entry of each column, except that MISSION_PHASE_NAME is the
-            phase of the observation's start time in the host's table of mission phases,
-            in upper case, and is left out if the time is in none of them, and that a
-            clock count with fewer than three digits after the point is padded on the
-            right with zeros, as the labels give it, such as "1473199010.120" for
-            "1473199010.12", and one with no point is followed by ".000".
-            `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk` come
-            from the observation's own exposure, as in :meth:`from_file`.
+            file subfields: `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME
+            joined by "/", relative to the root of the volumes, and `basename` is the file
+            name. `dict` is the row as the table gives it, with the "_mask" entry of each
+            column, except that MISSION_PHASE_NAME is the phase of the observation's start
+            time in the host's table of mission phases, in upper case, and is left out if
+            the time is in none of them, and that a clock count with fewer than three
+            digits after the point is padded on the right with zeros, as the labels give
+            it, such as "1473199010.120" for "1473199010.12", and one with no point is
+            followed by ".000". `exposure_start_sclk`, `exposure_midtime_sclk` and
+            `exposure_end_sclk` come from the observation's own times, as in
+            :meth:`from_file`.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.

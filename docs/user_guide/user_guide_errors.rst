@@ -47,8 +47,8 @@ The ``from_file`` method of every host raises:
     ``select``, or an item of a tuple, is not an int, slice, or string.
 
 :exc:`KeyError`
-    No spacecraft clock kernel is furnished, so that the spacecraft clock of the
-    exposure cannot be found (see :doc:`user_guide_metadata`). Under cspyce's
+    No spacecraft clock kernel is furnished, so that the clock readings of the
+    observation cannot be found (see :doc:`user_guide_metadata`). Under cspyce's
     ``RUNTIME`` error action this error is a :exc:`RuntimeError` instead.
 
 :exc:`TypeError`

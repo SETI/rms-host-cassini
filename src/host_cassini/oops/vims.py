@@ -359,32 +359,30 @@ class CassiniVIMS(oops.Host):
             `sampling`, `spice_kernels` (the basenames of the furnished SPICE kernels that
             apply to the observation, with no C kernel when `frame` is given),
             `spice_to_frame` (the identity, because the observation's frame is the SPICE
-            frame itself), `spice_frame_name`,
-            `spice_frame_id`, `ck_object_id` (-82000), `ck_sclk_id` (-82) and
-            `spice_frame_is_frozen` (False); `label_target`, `observation_id`,
-            `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` when the
-            label gives their items; `exposure_start_sclk`, `exposure_midtime_sclk` and
-            `exposure_end_sclk`, the spacecraft clock at the start, the middle and the end
-            of the observation's exposure, after any `cadence` or `timeshift` override, as
-            the text that ``cspyce.sce2s`` gives for each time, partition included, such
-            as "1/1467332655.026", each absent when the clock kernel does not cover its
-            time (these, not the label's counts, mark the exposure); `filepath`,
-            `basename` and `image_url`, which
-            name the cube; `image_abspath` when the cube was read; `label_url`,
-            `label_abspath` and `label_dict`, the parsed detached label, when it was
-            read; `header_dict`, the parsed attached label of the cube, when `fileinfo`
-            is the cube; and `data` unless `astrometry` is True. `label_dict` and
-            `header_dict` are as the parser gives them. `dict` is whichever of them was
-            read, in a standard form, without the values that PDS3 writes for no value
-            ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE", "---" or the empty
-            string), each of which is left out, or None in a list, and with
-            MISSION_PHASE_NAME as the phase of the observation's start time in the
-            host's table of mission phases, in upper case, which is left out if the
-            time is in none of them. In that form, the cube's description is under both
-            "QUBE" and "SPECTRAL_QUBE", the items of a
-            cube's own label that do not describe its structure are also at the top
-            level, and a detached label also holds the items of the VIMS format files,
-            such as CORE_NAME.
+            frame itself), `spice_frame_name`, `spice_frame_id`, `ck_object_id` (-82000),
+            `ck_sclk_id` (-82) and `spice_frame_is_frozen` (False); `label_target`,
+            `observation_id`, `spacecraft_clock_start_count` and
+            `spacecraft_clock_stop_count` when the label gives their items;
+            `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`, the
+            spacecraft clock at the observation's start, middle and end, its times
+            `time[0]`, `midtime` and `time[1]`, after any `cadence` or `timeshift`
+            override, as the text that ``cspyce.sce2s`` gives for each time, partition
+            included, such as "1/1467332655.026", each absent when the clock kernel does
+            not cover its time (these, not the label's counts, mark the exposure);
+            `filepath`, `basename` and `image_url`, which name the cube; `image_abspath`
+            when the cube was read; `label_url`, `label_abspath` and `label_dict`, the
+            parsed detached label, when it was read; `header_dict`, the parsed attached
+            label of the cube, when `fileinfo` is the cube; and `data` unless `astrometry`
+            is True. `label_dict` and `header_dict` are as the parser gives them. `dict`
+            is whichever of them was read, in a standard form, without the values that
+            PDS3 writes for no value ("UNK", "UNKNOWN", "N/A", "NULL", "NOT APPLICABLE",
+            "---" or the empty string), each of which is left out, or None in a list, and
+            with MISSION_PHASE_NAME as the phase of the observation's start time in the
+            host's table of mission phases, in upper case, which is left out if the time
+            is in none of them. In that form, the cube's description is under both "QUBE"
+            and "SPECTRAL_QUBE", the items of a cube's own label that do not describe its
+            structure are also at the top level, and a detached label also holds the items
+            of the VIMS format files, such as CORE_NAME.
 
             Every date and time in `label_dict`, `header_dict` and `dict`, within an
             object or a list too, is the text that the label writes, character for
@@ -564,13 +562,13 @@ class CassiniVIMS(oops.Host):
             tuple of observations chosen by `select`. Each observation has the subfields
             of :meth:`from_file` with `astrometry` True, except `label_dict` and the file
             subfields: `filepath` is the row's VOLUME_ID and FILE_SPECIFICATION_NAME
-            joined by "/", relative to the root of the volumes, and `basename` is the
-            file name. `dict` is the merged row as the tables give it, with the "_mask"
-            entry of each column and MISSION_PHASE_NAME as the phase of the
-            observation's start time in the host's table of mission phases, in upper
-            case, which is left out if the time is in none of them.
-            `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk` come
-            from the observation's own exposure, as in :meth:`from_file`.
+            joined by "/", relative to the root of the volumes, and `basename` is the file
+            name. `dict` is the merged row as the tables give it, with the "_mask" entry
+            of each column and MISSION_PHASE_NAME as the phase of the observation's start
+            time in the host's table of mission phases, in upper case, which is left out
+            if the time is in none of them. `exposure_start_sclk`, `exposure_midtime_sclk`
+            and `exposure_end_sclk` come from the observation's own times, as in
+            :meth:`from_file`.
 
         Raises:
             TypeError: When called, if a keyword argument is not one of those listed.

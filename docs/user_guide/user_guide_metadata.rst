@@ -256,8 +256,7 @@ is absent.
      - ``SPACECRAFT_CLOCK_START_COUNT`` and ``SPACECRAFT_CLOCK_STOP_COUNT``, described
        below.
    * - ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk``
-     - The spacecraft clock at the start, the middle, and the end of the exposure,
-       described below.
+     - The spacecraft clock at the observation's start, middle, and end, described below.
    * - ``spice_kernels``
      - The basenames of the furnished SPICE kernels that apply to the observation: those
        of the spacecraft and the instrument, and of the planet and its moons (see
@@ -350,12 +349,15 @@ The spacecraft clock of the exposure
 ====================================
 
 ``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk`` are the
-spacecraft clock at the start, the middle, and the end of the observation's exposure, at
-its times as built, after any ``cadence`` or ``timeshift`` override. Each is the text
-that cspyce's ``sce2s`` gives for that time in seconds TDB with the Cassini spacecraft
-clock, -82, unchanged and with its partition, such as ``1/1467332655.026``. These three,
-not the label's counts, mark the exposure. The label's counts need not mark it, as for
-the VIS observation of a VIMS cube.
+spacecraft clock at the observation's start, middle, and end, at its times as built, from
+its :attr:`~oops.Observation.time` and :attr:`~oops.Observation.midtime`, after any
+``cadence`` or ``timeshift`` override. For an ISS Snapshot these are the start, the
+middle, and the end of its one exposure; a UVIS or VIMS observation can hold many
+exposures separated by delays, so that its middle can fall between two of them. Each is
+the text that cspyce's ``sce2s`` gives for that time in seconds TDB with the Cassini
+spacecraft clock, -82, unchanged and with its partition, such as ``1/1467332655.026``.
+These three, not the label's counts, mark the exposure. The label's counts need not mark
+it, as for the VIS observation of a VIMS cube.
 
 A subfield is absent when the clock kernel does not cover its time, that is, when the
 time falls outside every partition of the clock, and each of the three is decided on its
